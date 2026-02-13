@@ -40,3 +40,10 @@ waitForPort = 5000
 
 [agent]
 integrations = ["javascript_openai_ai_integrations:2.0.0"]
+
+[userenv]
+
+[userenv.shared]
+BB_API_SUBSCRIPTION_KEY = "499a30381fe94d01b661957def96b335"
+BB_APPLICATION_ID = "18c38791-ee93-47bf-8f78-5e7c45e82360"
+BB_APPLICATION_SECRET = "WfAEPbD6lPzY741PydBQh8HijmIFqApjvQJsY2riskM="
