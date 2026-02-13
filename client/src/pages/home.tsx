@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useHackathon, useTracks } from "@/hooks/use-hackathon";
-import { ArrowRight, Calendar, Users, Zap, Award } from "lucide-react";
+import { ArrowRight, Calendar, Users, Zap, Award, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { format } from "date-fns";
