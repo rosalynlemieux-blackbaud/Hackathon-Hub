@@ -13,6 +13,11 @@ import IdeasList from "@/pages/ideas-list";
 import IdeaDetail from "@/pages/idea-detail";
 import CreateIdea from "@/pages/create-idea";
 import SparkAI from "@/pages/spark-ai";
+import TeamsPage from "@/pages/teams";
+import ProfilePage from "@/pages/profile";
+import WinnersPage from "@/pages/winners";
+import FaqRulesPage from "@/pages/faq-rules";
+import AdminPage from "@/pages/admin";
 
 function Router() {
   return (
@@ -24,11 +29,12 @@ function Router() {
         <Route path="/ideas/new" component={CreateIdea} />
         <Route path="/ideas/:id" component={IdeaDetail} />
         <Route path="/spark" component={SparkAI} />
-        {/* Placeholder Routes */}
-        <Route path="/teams">{() => <div className="p-8 text-center">Teams Page Coming Soon</div>}</Route>
-        <Route path="/winners">{() => <div className="p-8 text-center">Winners Page Coming Soon</div>}</Route>
-        <Route path="/profile">{() => <div className="p-8 text-center">Profile Page Coming Soon</div>}</Route>
-        <Route path="/admin">{() => <div className="p-8 text-center">Admin Dashboard Coming Soon</div>}</Route>
+        <Route path="/teams" component={TeamsPage} />
+        <Route path="/winners" component={WinnersPage} />
+        <Route path="/faq" component={FaqRulesPage} />
+        <Route path="/rules" component={FaqRulesPage} />
+        <Route path="/profile" component={ProfilePage} />
+        <Route path="/admin" component={AdminPage} />
         
         <Route component={NotFound} />
       </Switch>

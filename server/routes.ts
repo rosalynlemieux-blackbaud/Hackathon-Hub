@@ -15,6 +15,12 @@ import { openai } from "./replit_integrations/audio/client"; // Reusing the clie
 const scryptAsync = promisify(scrypt);
 const MemoryStoreSession = MemoryStore(session);
 
+function sanitizeUser(user: any) {
+  if (!user) return user;
+  const { password, ...safe } = user;
+  return safe;
+}
+
 async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
   const buf = (await scryptAsync(password, salt, 64)) as Buffer;
@@ -71,7 +77,7 @@ export async function registerRoutes(
 
   // === AUTH ROUTES ===
   app.post(api.auth.login.path, passport.authenticate("local"), (req, res) => {
-    res.json(req.user);
+    res.json(sanitizeUser(req.user));
   });
 
   app.post(api.auth.logout.path, (req, res, next) => {
@@ -89,12 +95,13 @@ export async function registerRoutes(
             return res.status(400).json({ message: "Email already exists" });
         }
         const hashedPassword = await hashPassword(input.password!);
-        const user = await storage.createUser({ ...input, password: hashedPassword });
-        // Create empty profile
+        const allUsers = await storage.getAllUsers();
+        const isFirstUser = allUsers.length === 0;
+        const user = await storage.createUser({ ...input, password: hashedPassword, isAdmin: isFirstUser });
         await storage.createProfile({ userId: user.id });
         req.login(user, (err) => {
             if (err) return res.status(500).json({ message: "Login failed" });
-            res.status(201).json(user);
+            res.status(201).json(sanitizeUser(user));
         });
     } catch (err) {
         if (err instanceof z.ZodError) {
@@ -106,7 +113,7 @@ export async function registerRoutes(
 
   app.get(api.auth.me.path, (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    res.json(req.user);
+    res.json(sanitizeUser(req.user));
   });
 
   // === BLACKBAUD AUTH ===
@@ -222,20 +229,30 @@ export async function registerRoutes(
 
   // === IDEA ROUTES ===
   app.get(api.ideas.list.path, async (req, res) => {
-      const ideas = await storage.getIdeas(req.query as any);
-      res.json(ideas);
+      const filters: { status?: string; trackId?: number; search?: string } = {};
+      if (req.query.status && req.query.status !== 'undefined') filters.status = req.query.status as string;
+      if (req.query.trackId && req.query.trackId !== 'undefined') filters.trackId = Number(req.query.trackId);
+      if (req.query.search && req.query.search !== 'undefined') filters.search = req.query.search as string;
+      const ideas = await storage.getIdeas(Object.keys(filters).length > 0 ? filters : undefined);
+      res.json(ideas.map(idea => ({ ...idea, author: sanitizeUser(idea.author) })));
   });
 
   app.post(api.ideas.create.path, async (req, res) => {
       if (!req.isAuthenticated()) return res.sendStatus(401);
-      const idea = await storage.createIdea({ ...req.body, authorId: req.user!.id });
+      const hackathon = await storage.getHackathon();
+      if (!hackathon) return res.status(400).json({ message: "No active hackathon" });
+      const idea = await storage.createIdea({ ...req.body, hackathonId: hackathon.id, authorId: req.user!.id });
       res.status(201).json(idea);
   });
 
   app.get(api.ideas.get.path, async (req, res) => {
       const idea = await storage.getIdea(parseInt(req.params.id));
       if (!idea) return res.status(404).json({ message: "Idea not found" });
-      res.json(idea);
+      res.json({
+          ...idea,
+          author: sanitizeUser(idea.author),
+          comments: idea.comments.map(c => ({ ...c, author: sanitizeUser(c.author) }))
+      });
   });
 
   app.put(api.ideas.update.path, async (req, res) => {
@@ -253,6 +270,172 @@ export async function registerRoutes(
       if (!req.isAuthenticated()) return res.sendStatus(401);
       const count = await storage.voteIdea(parseInt(req.params.id), req.user!.id);
       res.json({ count });
+  });
+
+  // === COMMENT ROUTES ===
+  app.post('/api/ideas/:id/comments', async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      const comment = await storage.createComment({
+          ideaId: parseInt(req.params.id),
+          authorId: req.user!.id,
+          content: req.body.content,
+          parentId: req.body.parentId || null
+      });
+      const withAuthor = { ...comment, author: sanitizeUser(req.user) };
+      res.status(201).json(withAuthor);
+  });
+
+  // === TEAM ROUTES ===
+  app.get(api.teams.list.path, async (req, res) => {
+      const teamsList = await storage.getTeams();
+      const teamsWithDetails = await Promise.all(teamsList.map(async (team) => {
+          const detail = await storage.getTeam(team.id);
+          return detail ? { ...detail, leader: sanitizeUser(detail.leader), members: detail.members.map(m => sanitizeUser(m)) } : team;
+      }));
+      res.json(teamsWithDetails);
+  });
+
+  app.get(api.teams.get.path, async (req, res) => {
+      const team = await storage.getTeam(parseInt(req.params.id));
+      if (!team) return res.status(404).json({ message: "Team not found" });
+      res.json({ ...team, leader: sanitizeUser(team.leader), members: team.members.map(m => sanitizeUser(m)) });
+  });
+
+  app.post(api.teams.create.path, async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      const team = await storage.createTeam({ ...req.body, leaderId: req.user!.id });
+      res.status(201).json(team);
+  });
+
+  app.post(api.teams.joinRequest.path, async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      const joinReq = await storage.createJoinRequest(parseInt(req.params.id), req.user!.id, req.body.message);
+      res.status(201).json(joinReq);
+  });
+
+  app.get('/api/teams/:id/requests', async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      const requests = await storage.getJoinRequests(parseInt(req.params.id));
+      res.json(requests.map(r => ({ ...r, user: sanitizeUser(r.user) })));
+  });
+
+  app.post('/api/teams/:id/requests/:reqId/approve', async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      const team = await storage.getTeam(parseInt(req.params.id));
+      if (!team || team.leaderId !== req.user!.id) return res.sendStatus(403);
+      await storage.updateJoinRequest(parseInt(req.params.reqId), 'approved');
+      const joinReq = await storage.getJoinRequests(parseInt(req.params.id));
+      const approved = joinReq.find(r => r.id === parseInt(req.params.reqId));
+      if (approved) await storage.addTeamMember(parseInt(req.params.id), approved.userId);
+      res.json({ status: 'approved' });
+  });
+
+  app.post('/api/teams/:id/requests/:reqId/reject', async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      const team = await storage.getTeam(parseInt(req.params.id));
+      if (!team || team.leaderId !== req.user!.id) return res.sendStatus(403);
+      await storage.updateJoinRequest(parseInt(req.params.reqId), 'rejected');
+      res.json({ status: 'rejected' });
+  });
+
+  // === PROFILE ROUTES ===
+  app.get('/api/profile', async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      const profile = await storage.getProfile(req.user!.id);
+      res.json({ user: sanitizeUser(req.user), profile: profile || null });
+  });
+
+  app.put('/api/profile', async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      const { name, avatarUrl, ...profileData } = req.body;
+      if (name || avatarUrl !== undefined) {
+          await storage.updateUser(req.user!.id, { ...(name && { name }), ...(avatarUrl !== undefined && { avatarUrl }) });
+      }
+      let profile = await storage.getProfile(req.user!.id);
+      if (profile) {
+          profile = await storage.updateProfile(req.user!.id, profileData);
+      } else {
+          profile = await storage.createProfile({ userId: req.user!.id, ...profileData });
+      }
+      const updatedUser = await storage.getUser(req.user!.id);
+      res.json({ user: sanitizeUser(updatedUser), profile });
+  });
+
+  // === ADMIN ROUTES ===
+  const requireAdmin = (req: Request, res: Response, next: Function) => {
+      if (!req.isAuthenticated() || !req.user!.isAdmin) return res.sendStatus(403);
+      next();
+  };
+
+  app.put(api.hackathon.update.path, requireAdmin, async (req, res) => {
+      const hackathon = await storage.getHackathon();
+      if (!hackathon) return res.status(404).json({ message: "No hackathon" });
+      const updated = await storage.updateHackathon(hackathon.id, req.body);
+      res.json(updated);
+  });
+
+  app.post(api.hackathon.tracks.create.path, requireAdmin, async (req, res) => {
+      const hackathon = await storage.getHackathon();
+      const track = await storage.createTrack({ ...req.body, hackathonId: hackathon!.id });
+      res.status(201).json(track);
+  });
+
+  app.put(api.hackathon.tracks.update.path, requireAdmin, async (req, res) => {
+      const track = await storage.updateTrack(parseInt(req.params.id), req.body);
+      res.json(track);
+  });
+
+  app.delete(api.hackathon.tracks.delete.path, requireAdmin, async (req, res) => {
+      await storage.deleteTrack(parseInt(req.params.id));
+      res.sendStatus(204);
+  });
+
+  app.post(api.hackathon.criteria.create.path, requireAdmin, async (req, res) => {
+      const hackathon = await storage.getHackathon();
+      const criteria = await storage.createCriteria({ ...req.body, hackathonId: hackathon!.id });
+      res.status(201).json(criteria);
+  });
+
+  app.put(api.hackathon.criteria.update.path, requireAdmin, async (req, res) => {
+      const criteria = await storage.updateCriteria(parseInt(req.params.id), req.body);
+      res.json(criteria);
+  });
+
+  app.delete(api.hackathon.criteria.delete.path, requireAdmin, async (req, res) => {
+      await storage.deleteCriteria(parseInt(req.params.id));
+      res.sendStatus(204);
+  });
+
+  app.post(api.hackathon.awards.create.path, requireAdmin, async (req, res) => {
+      const hackathon = await storage.getHackathon();
+      const award = await storage.createAward({ ...req.body, hackathonId: hackathon!.id });
+      res.status(201).json(award);
+  });
+
+  app.put(api.hackathon.awards.update.path, requireAdmin, async (req, res) => {
+      const award = await storage.updateAward(parseInt(req.params.id), req.body);
+      res.json(award);
+  });
+
+  app.delete(api.hackathon.awards.delete.path, requireAdmin, async (req, res) => {
+      await storage.deleteAward(parseInt(req.params.id));
+      res.sendStatus(204);
+  });
+
+  app.get('/api/admin/users', requireAdmin, async (req, res) => {
+      const allUsers = await storage.getAllUsers();
+      res.json(allUsers.map(sanitizeUser));
+  });
+
+  app.put('/api/admin/users/:id', requireAdmin, async (req, res) => {
+      const updated = await storage.updateUser(parseInt(req.params.id), req.body);
+      res.json(sanitizeUser(updated));
+  });
+
+  // === WINNERS ROUTE ===
+  app.get('/api/winners', async (req, res) => {
+      const winners = await storage.getWinners();
+      res.json(winners);
   });
 
   // === AI SPARK ROUTE ===

@@ -159,7 +159,7 @@ export const api = {
     create: {
       method: 'POST' as const,
       path: '/api/ideas' as const,
-      input: insertIdeaSchema,
+      input: insertIdeaSchema.omit({ hackathonId: true, authorId: true }),
       responses: {
         201: z.custom<typeof ideas.$inferSelect>(),
       },
@@ -260,6 +260,9 @@ export const api = {
     }
   }
 };
+
+export type CreateIdeaRequest = z.infer<typeof api.ideas.create.input>;
+export type UpdateIdeaRequest = Partial<CreateIdeaRequest>;
 
 export function buildUrl(path: string, params?: Record<string, string | number>): string {
   let url = path;

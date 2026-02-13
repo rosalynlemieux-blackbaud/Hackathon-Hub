@@ -15,6 +15,7 @@ export interface IStorage {
   getUserByBlackbaudId(blackbaudId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, updates: Partial<InsertUser>): Promise<User>;
+  getAllUsers(): Promise<User[]>;
 
   // Profiles
   getProfile(userId: number): Promise<Profile | undefined>;
@@ -56,11 +57,26 @@ export interface IStorage {
   voteIdea(id: number, userId: number): Promise<number>; // Returns new count
   assignJudge(ideaId: number, judgeId: number): Promise<any>;
 
+  // Comments
+  getComments(ideaId: number): Promise<(Comment & { author: User })[]>;
+  createComment(comment: any): Promise<Comment>;
+
   // Teams
   getTeams(): Promise<Team[]>;
   getTeam(id: number): Promise<(Team & { leader: User, members: (User & { joinedAt: string })[] }) | undefined>;
   createTeam(team: any): Promise<Team>;
   createJoinRequest(teamId: number, userId: number, message?: string): Promise<any>;
+  getJoinRequests(teamId: number): Promise<any[]>;
+  updateJoinRequest(id: number, status: string): Promise<any>;
+  addTeamMember(teamId: number, userId: number): Promise<void>;
+
+  // Ratings
+  createRating(rating: any): Promise<any>;
+  getRatingsForIdea(ideaId: number): Promise<any[]>;
+
+  // Winners
+  getWinners(): Promise<any[]>;
+  setWinner(awardId: number, ideaId: number): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -83,6 +99,10 @@ export class DatabaseStorage implements IStorage {
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(users.createdAt);
   }
 
   async updateUser(id: number, updates: Partial<InsertUser>): Promise<User> {
@@ -350,6 +370,81 @@ export class DatabaseStorage implements IStorage {
   async createJoinRequest(teamId: number, userId: number, message?: string): Promise<any> {
     const [req] = await db.insert(teamJoinRequests).values({ teamId, userId, message }).returning();
     return req;
+  }
+
+  async getJoinRequests(teamId: number): Promise<any[]> {
+    const results = await db.select({
+      request: teamJoinRequests,
+      user: users
+    })
+    .from(teamJoinRequests)
+    .innerJoin(users, eq(teamJoinRequests.userId, users.id))
+    .where(eq(teamJoinRequests.teamId, teamId))
+    .orderBy(desc(teamJoinRequests.createdAt));
+    return results.map(r => ({ ...r.request, user: r.user }));
+  }
+
+  async updateJoinRequest(id: number, status: string): Promise<any> {
+    const [req] = await db.update(teamJoinRequests).set({ status: status as any }).where(eq(teamJoinRequests.id, id)).returning();
+    return req;
+  }
+
+  async addTeamMember(teamId: number, userId: number): Promise<void> {
+    await db.insert(teamMembers).values({ teamId, userId });
+  }
+
+  // === COMMENTS ===
+  async getComments(ideaId: number): Promise<(Comment & { author: User })[]> {
+    const results = await db.select({
+      comment: comments,
+      author: users
+    })
+    .from(comments)
+    .innerJoin(users, eq(comments.authorId, users.id))
+    .where(eq(comments.ideaId, ideaId))
+    .orderBy(desc(comments.createdAt));
+    return results.map(r => ({ ...r.comment, author: r.author }));
+  }
+
+  async createComment(comment: any): Promise<Comment> {
+    const [newComment] = await db.insert(comments).values(comment).returning();
+    return newComment;
+  }
+
+  // === RATINGS ===
+  async createRating(rating: any): Promise<any> {
+    const [newRating] = await db.insert(ideaRatings).values(rating).returning();
+    return newRating;
+  }
+
+  async getRatingsForIdea(ideaId: number): Promise<any[]> {
+    return await db.select().from(ideaRatings).where(eq(ideaRatings.ideaId, ideaId));
+  }
+
+  // === WINNERS ===
+  async getWinners(): Promise<any[]> {
+    const awardsList = await db.select().from(awards).orderBy(awards.sortOrder);
+    const results = [];
+    for (const award of awardsList) {
+      const winnerIdeas = await db.select({
+        idea: ideas,
+        author: users
+      })
+      .from(ideas)
+      .innerJoin(users, eq(ideas.authorId, users.id))
+      .where(eq(ideas.status, 'winner'));
+
+      results.push({
+        ...award,
+        ideas: winnerIdeas.map(w => ({ ...w.idea, author: w.author }))
+      });
+    }
+    return results;
+  }
+
+  async setWinner(awardId: number, ideaId: number): Promise<any> {
+    const [updated] = await db.update(ideas).set({ status: 'winner' }).where(eq(ideas.id, ideaId)).returning();
+    return updated;
   }
 }
 

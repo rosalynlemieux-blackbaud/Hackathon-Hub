@@ -68,3 +68,23 @@ export function useJoinTeam() {
         }
     });
 }
+
+export function useDeleteTeam() {
+    const { toast } = useToast();
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (teamId: number) => {
+            const url = buildUrl("/api/teams/:id", { id: teamId });
+            const res = await fetch(url, {
+                method: "DELETE",
+                credentials: "include"
+            });
+            if (!res.ok) throw new Error("Failed to delete team");
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: [api.teams.list.path] });
+            toast({ title: "Team Deleted", description: "The team has been removed." });
+        }
+    });
+}

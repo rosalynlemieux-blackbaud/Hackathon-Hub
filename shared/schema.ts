@@ -243,6 +243,7 @@ export const insertCommentSchema = createInsertSchema(comments).omit({ id: true,
 export const insertRatingSchema = createInsertSchema(ideaRatings).omit({ id: true, submittedAt: true });
 
 // === API TYPES ===
+export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;
 export type Hackathon = typeof hackathons.$inferSelect;
