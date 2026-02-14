@@ -21,11 +21,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Settings, Layers, Award as AwardIcon, Users, Trash2, Plus, Edit, Shield, Crown, Loader2, Scale, Trophy, BarChart3, CheckCircle2, XCircle } from "lucide-react";
+import { Settings, Layers, Award as AwardIcon, Users, Trash2, Plus, Edit, Shield, Crown, Loader2, Scale, Trophy, BarChart3, CheckCircle2, XCircle, FileText, Gavel, Calendar, GripVertical } from "lucide-react";
 
 function GeneralSettingsTab() {
   const { hackathon, isLoading, updateHackathon, isUpdating } = useHackathon();
-  const [faqItems, setFaqItems] = useState<{ question: string; answer: string }[]>([]);
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const form = useForm({
     defaultValues: {
@@ -35,8 +36,6 @@ function GeneralSettingsTab() {
       submissionDeadline: "",
       judgingStart: "",
       judgingEnd: "",
-      rules: "",
-      terms: "",
     },
   });
 
@@ -49,10 +48,7 @@ function GeneralSettingsTab() {
         submissionDeadline: hackathon.submissionDeadline ? new Date(hackathon.submissionDeadline).toISOString().slice(0, 16) : "",
         judgingStart: hackathon.judgingStart ? new Date(hackathon.judgingStart).toISOString().slice(0, 16) : "",
         judgingEnd: hackathon.judgingEnd ? new Date(hackathon.judgingEnd).toISOString().slice(0, 16) : "",
-        rules: hackathon.rules || "",
-        terms: hackathon.terms || "",
       });
-      setFaqItems(hackathon.faq || []);
     }
   }, [hackathon]);
 
@@ -62,22 +58,51 @@ function GeneralSettingsTab() {
       submissionDeadline: data.submissionDeadline ? new Date(data.submissionDeadline).toISOString() : null,
       judgingStart: data.judgingStart ? new Date(data.judgingStart).toISOString() : null,
       judgingEnd: data.judgingEnd ? new Date(data.judgingEnd).toISOString() : null,
-      faq: faqItems,
     });
   };
 
-  const addFaqItem = () => {
-    setFaqItems([...faqItems, { question: "", answer: "" }]);
-  };
+  const { data: milestonesList, isLoading: milestonesLoading } = useQuery<any[]>({
+    queryKey: ["/api/milestones"],
+  });
 
-  const removeFaqItem = (index: number) => {
-    setFaqItems(faqItems.filter((_, i) => i !== index));
-  };
+  const createMilestoneMutation = useMutation({
+    mutationFn: async (data: any) => {
+      await apiRequest("POST", "/api/milestones", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/milestones"] });
+      toast({ title: "Milestone created" });
+    },
+  });
 
-  const updateFaqItem = (index: number, field: "question" | "answer", value: string) => {
-    const updated = [...faqItems];
-    updated[index] = { ...updated[index], [field]: value };
-    setFaqItems(updated);
+  const updateMilestoneMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      await apiRequest("PUT", `/api/milestones/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/milestones"] });
+      toast({ title: "Milestone updated" });
+    },
+  });
+
+  const deleteMilestoneMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/milestones/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/milestones"] });
+      toast({ title: "Milestone deleted" });
+    },
+  });
+
+  const addMilestone = () => {
+    createMilestoneMutation.mutate({
+      title: "New Milestone",
+      date: new Date().toISOString(),
+      description: "",
+      isCompleted: false,
+      sortOrder: (milestonesList?.length || 0) + 1,
+    });
   };
 
   if (isLoading) {
@@ -178,69 +203,66 @@ function GeneralSettingsTab() {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Rules & Terms</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <FormField
-              control={form.control}
-              name="rules"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Rules (Markdown)</FormLabel>
-                  <FormControl>
-                    <Textarea data-testid="input-rules" className="min-h-[120px] font-mono text-sm" {...field} />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="terms"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Terms & Conditions</FormLabel>
-                  <FormControl>
-                    <Textarea data-testid="input-terms" className="min-h-[120px] font-mono text-sm" {...field} />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <CardTitle>FAQ</CardTitle>
-            <Button type="button" variant="outline" size="sm" data-testid="button-add-faq" onClick={addFaqItem}>
-              <Plus className="h-4 w-4 mr-1" /> Add Question
+            <CardTitle className="flex items-center gap-2"><Calendar className="h-4 w-4" />Milestones</CardTitle>
+            <Button type="button" variant="outline" size="sm" data-testid="button-add-milestone" onClick={addMilestone} disabled={createMilestoneMutation.isPending}>
+              {createMilestoneMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />} Add Milestone
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
-            {faqItems.map((item, index) => (
-              <div key={index} className="flex flex-col gap-2 border rounded-md p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Label className="text-xs text-muted-foreground">Question {index + 1}</Label>
-                  <Button type="button" variant="ghost" size="icon" data-testid={`button-remove-faq-${index}`} onClick={() => removeFaqItem(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+            {milestonesLoading ? (
+              <div className="flex items-center justify-center p-4"><Loader2 className="h-5 w-5 animate-spin" /></div>
+            ) : milestonesList && milestonesList.length > 0 ? (
+              milestonesList.map((milestone: any) => (
+                <div key={milestone.id} data-testid={`milestone-item-${milestone.id}`} className="flex flex-col gap-2 border rounded-md p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <Switch
+                        data-testid={`switch-milestone-completed-${milestone.id}`}
+                        checked={milestone.isCompleted}
+                        onCheckedChange={(checked) => updateMilestoneMutation.mutate({ id: milestone.id, data: { isCompleted: checked } })}
+                      />
+                      <Input
+                        data-testid={`input-milestone-title-${milestone.id}`}
+                        defaultValue={milestone.title}
+                        className="font-medium"
+                        onBlur={(e) => {
+                          if (e.target.value !== milestone.title) {
+                            updateMilestoneMutation.mutate({ id: milestone.id, data: { title: e.target.value } });
+                          }
+                        }}
+                      />
+                    </div>
+                    <Button type="button" variant="ghost" size="icon" data-testid={`button-delete-milestone-${milestone.id}`} onClick={() => deleteMilestoneMutation.mutate(milestone.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <Input
+                      data-testid={`input-milestone-date-${milestone.id}`}
+                      type="datetime-local"
+                      defaultValue={milestone.date ? new Date(milestone.date).toISOString().slice(0, 16) : ""}
+                      onBlur={(e) => {
+                        if (e.target.value) {
+                          updateMilestoneMutation.mutate({ id: milestone.id, data: { date: new Date(e.target.value).toISOString() } });
+                        }
+                      }}
+                    />
+                    <Input
+                      data-testid={`input-milestone-description-${milestone.id}`}
+                      placeholder="Description"
+                      defaultValue={milestone.description || ""}
+                      onBlur={(e) => {
+                        if (e.target.value !== (milestone.description || "")) {
+                          updateMilestoneMutation.mutate({ id: milestone.id, data: { description: e.target.value } });
+                        }
+                      }}
+                    />
+                  </div>
                 </div>
-                <Input
-                  data-testid={`input-faq-question-${index}`}
-                  placeholder="Question"
-                  value={item.question}
-                  onChange={(e) => updateFaqItem(index, "question", e.target.value)}
-                />
-                <Textarea
-                  data-testid={`input-faq-answer-${index}`}
-                  placeholder="Answer"
-                  value={item.answer}
-                  onChange={(e) => updateFaqItem(index, "answer", e.target.value)}
-                />
-              </div>
-            ))}
-            {faqItems.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-4">No FAQ items yet.</p>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-4">No milestones yet.</p>
             )}
           </CardContent>
         </Card>
@@ -871,6 +893,283 @@ function UsersTab() {
   );
 }
 
+function ContentTab() {
+  const { hackathon, isLoading, updateHackathon, isUpdating } = useHackathon();
+  const [rules, setRules] = useState("");
+  const [terms, setTerms] = useState("");
+  const [swagInfo, setSwagInfo] = useState("");
+  const [faqItems, setFaqItems] = useState<{ question: string; answer: string }[]>([]);
+
+  useEffect(() => {
+    if (hackathon) {
+      setRules(hackathon.rules || "");
+      setTerms(hackathon.terms || "");
+      setSwagInfo(hackathon.swagInfo || "");
+      setFaqItems(hackathon.faq || []);
+    }
+  }, [hackathon]);
+
+  const addFaqItem = () => {
+    setFaqItems([...faqItems, { question: "", answer: "" }]);
+  };
+
+  const removeFaqItem = (index: number) => {
+    setFaqItems(faqItems.filter((_, i) => i !== index));
+  };
+
+  const updateFaqItem = (index: number, field: "question" | "answer", value: string) => {
+    const updated = [...faqItems];
+    updated[index] = { ...updated[index], [field]: value };
+    setFaqItems(updated);
+  };
+
+  const handleSave = () => {
+    updateHackathon({ rules, terms, faq: faqItems, swagInfo });
+  };
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Rules</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            data-testid="input-content-rules"
+            className="min-h-[120px] font-mono"
+            value={rules}
+            onChange={(e) => setRules(e.target.value)}
+            placeholder="Hackathon rules (Markdown supported)"
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Terms & Conditions</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            data-testid="input-content-terms"
+            className="min-h-[120px] font-mono"
+            value={terms}
+            onChange={(e) => setTerms(e.target.value)}
+            placeholder="Terms and conditions"
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardTitle>FAQ</CardTitle>
+          <Button type="button" variant="outline" size="sm" data-testid="button-add-faq" onClick={addFaqItem}>
+            <Plus className="h-4 w-4 mr-1" /> Add Question
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {faqItems.map((item, index) => (
+            <div key={index} className="flex flex-col gap-2 border rounded-md p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs text-muted-foreground">Question {index + 1}</Label>
+                <Button type="button" variant="ghost" size="icon" data-testid={`button-remove-faq-${index}`} onClick={() => removeFaqItem(index)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+              <Input
+                data-testid={`input-faq-question-${index}`}
+                placeholder="Question"
+                value={item.question}
+                onChange={(e) => updateFaqItem(index, "question", e.target.value)}
+              />
+              <Textarea
+                data-testid={`input-faq-answer-${index}`}
+                placeholder="Answer"
+                value={item.answer}
+                onChange={(e) => updateFaqItem(index, "answer", e.target.value)}
+              />
+            </div>
+          ))}
+          {faqItems.length === 0 && (
+            <p className="text-sm text-muted-foreground text-center py-4">No FAQ items yet.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Swag Info</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Textarea
+            data-testid="input-content-swag-info"
+            className="min-h-[120px] font-mono"
+            value={swagInfo}
+            onChange={(e) => setSwagInfo(e.target.value)}
+            placeholder="Swag information (HTML supported)"
+          />
+        </CardContent>
+      </Card>
+
+      <Button data-testid="button-save-content" disabled={isUpdating} className="w-full" onClick={handleSave}>
+        {isUpdating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+        Save Content
+      </Button>
+    </div>
+  );
+}
+
+function JudgesTab() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [selectedIdeaId, setSelectedIdeaId] = useState("");
+  const [selectedJudgeId, setSelectedJudgeId] = useState("");
+
+  const { data: assignments, isLoading: assignmentsLoading } = useQuery<any[]>({
+    queryKey: ["/api/admin/assignments"],
+  });
+
+  const { data: allIdeas, isLoading: ideasLoading } = useQuery<any[]>({
+    queryKey: ["/api/ideas"],
+  });
+
+  const { data: allUsers, isLoading: usersLoading } = useQuery<any[]>({
+    queryKey: ["/api/admin/users"],
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: async ({ ideaId, judgeId }: { ideaId: number; judgeId: number }) => {
+      await apiRequest("POST", "/api/admin/assignments", { ideaId, judgeId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/assignments"] });
+      setSelectedIdeaId("");
+      setSelectedJudgeId("");
+      toast({ title: "Judge assigned" });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const unassignMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/admin/assignments/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/assignments"] });
+      toast({ title: "Judge unassigned" });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const submittedIdeas = allIdeas?.filter((i: any) => i.status === "submitted") || [];
+  const judges = allUsers?.filter((u: any) => u.isJudge) || [];
+
+  const isLoading = assignmentsLoading || ideasLoading || usersLoading;
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Gavel className="h-4 w-4" />Assign Judge</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col md:flex-row items-end gap-4">
+            <div className="flex-1 w-full">
+              <Label className="text-sm mb-1 block">Idea</Label>
+              <Select value={selectedIdeaId} onValueChange={setSelectedIdeaId}>
+                <SelectTrigger data-testid="select-assign-idea">
+                  <SelectValue placeholder="Select an idea" />
+                </SelectTrigger>
+                <SelectContent>
+                  {submittedIdeas.map((idea: any) => (
+                    <SelectItem key={idea.id} value={String(idea.id)} data-testid={`select-idea-option-${idea.id}`}>
+                      {idea.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex-1 w-full">
+              <Label className="text-sm mb-1 block">Judge</Label>
+              <Select value={selectedJudgeId} onValueChange={setSelectedJudgeId}>
+                <SelectTrigger data-testid="select-assign-judge">
+                  <SelectValue placeholder="Select a judge" />
+                </SelectTrigger>
+                <SelectContent>
+                  {judges.map((judge: any) => (
+                    <SelectItem key={judge.id} value={String(judge.id)} data-testid={`select-judge-option-${judge.id}`}>
+                      {judge.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              data-testid="button-assign-judge"
+              disabled={!selectedIdeaId || !selectedJudgeId || assignMutation.isPending}
+              onClick={() => assignMutation.mutate({ ideaId: Number(selectedIdeaId), judgeId: Number(selectedJudgeId) })}
+            >
+              {assignMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Assign
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Current Assignments</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Idea</TableHead>
+                <TableHead>Judge</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {assignments && assignments.length > 0 ? assignments.map((assignment: any) => (
+                <TableRow key={assignment.id} data-testid={`assignment-row-${assignment.id}`}>
+                  <TableCell data-testid={`text-assignment-idea-${assignment.id}`}>{assignment.idea?.title}</TableCell>
+                  <TableCell data-testid={`text-assignment-judge-${assignment.id}`}>{assignment.judge?.name}</TableCell>
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      data-testid={`button-unassign-${assignment.id}`}
+                      disabled={unassignMutation.isPending}
+                      onClick={() => unassignMutation.mutate(assignment.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              )) : (
+                <TableRow>
+                  <TableCell colSpan={3} className="text-center text-muted-foreground py-4">No assignments yet.</TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function WinnersTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -1115,7 +1414,15 @@ function AnalyticsTab() {
 
 export default function AdminPage() {
   const { user, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
+
+  const searchParams = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+  const rawTab = searchParams.get("tab") || "settings";
+  const tabFromUrl = rawTab === "general" ? "settings" : rawTab;
+
+  const handleTabChange = (value: string) => {
+    setLocation(value === "settings" ? "/admin" : `/admin?tab=${value}`);
+  };
 
   useEffect(() => {
     if (!isLoading && (!user || !user.isAdmin)) {
@@ -1138,23 +1445,27 @@ export default function AdminPage() {
         <p className="text-muted-foreground">Manage hackathon settings, tracks, criteria, awards, and users.</p>
       </div>
 
-      <Tabs defaultValue="settings" data-testid="admin-tabs">
+      <Tabs value={tabFromUrl} onValueChange={handleTabChange} data-testid="admin-tabs">
         <TabsList className="mb-6 flex-wrap" data-testid="admin-tabs-list">
           <TabsTrigger value="settings" data-testid="tab-settings"><Settings className="h-4 w-4 mr-1" />General</TabsTrigger>
+          <TabsTrigger value="content" data-testid="tab-content"><FileText className="h-4 w-4 mr-1" />Content</TabsTrigger>
           <TabsTrigger value="tracks" data-testid="tab-tracks"><Layers className="h-4 w-4 mr-1" />Tracks</TabsTrigger>
           <TabsTrigger value="criteria" data-testid="tab-criteria"><Scale className="h-4 w-4 mr-1" />Criteria</TabsTrigger>
           <TabsTrigger value="awards" data-testid="tab-awards"><AwardIcon className="h-4 w-4 mr-1" />Awards</TabsTrigger>
-          <TabsTrigger value="winners" data-testid="tab-winners"><Trophy className="h-4 w-4 mr-1" />Winners</TabsTrigger>
+          <TabsTrigger value="judges" data-testid="tab-judges"><Gavel className="h-4 w-4 mr-1" />Judges</TabsTrigger>
           <TabsTrigger value="users" data-testid="tab-users"><Users className="h-4 w-4 mr-1" />Users</TabsTrigger>
+          <TabsTrigger value="winners" data-testid="tab-winners"><Trophy className="h-4 w-4 mr-1" />Winners</TabsTrigger>
           <TabsTrigger value="analytics" data-testid="tab-analytics"><BarChart3 className="h-4 w-4 mr-1" />Analytics</TabsTrigger>
         </TabsList>
 
         <TabsContent value="settings"><GeneralSettingsTab /></TabsContent>
+        <TabsContent value="content"><ContentTab /></TabsContent>
         <TabsContent value="tracks"><TracksTab /></TabsContent>
         <TabsContent value="criteria"><CriteriaTab /></TabsContent>
         <TabsContent value="awards"><AwardsTab /></TabsContent>
-        <TabsContent value="winners"><WinnersTab /></TabsContent>
+        <TabsContent value="judges"><JudgesTab /></TabsContent>
         <TabsContent value="users"><UsersTab /></TabsContent>
+        <TabsContent value="winners"><WinnersTab /></TabsContent>
         <TabsContent value="analytics"><AnalyticsTab /></TabsContent>
       </Tabs>
     </div>

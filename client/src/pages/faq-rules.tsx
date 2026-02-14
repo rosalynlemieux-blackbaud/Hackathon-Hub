@@ -2,7 +2,7 @@ import { useHackathon } from "@/hooks/use-hackathon";
 import { motion } from "framer-motion";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import { HelpCircle, ScrollText, BookOpen } from "lucide-react";
+import { HelpCircle, ScrollText, BookOpen, FileText } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Accordion,
@@ -19,6 +19,7 @@ export default function FaqRulesPage() {
 
   const faqItems = hackathon?.faq as { question: string; answer: string }[] | undefined;
   const rulesMarkdown = hackathon?.rules as string | undefined;
+  const termsText = hackathon?.terms as string | undefined;
 
   const renderedRules = rulesMarkdown ? DOMPurify.sanitize(marked.parse(rulesMarkdown) as string) : "";
 
@@ -78,6 +79,10 @@ export default function FaqRulesPage() {
               <TabsTrigger value="rules" data-testid="tab-rules">
                 <ScrollText className="h-4 w-4 mr-2" />
                 Rules
+              </TabsTrigger>
+              <TabsTrigger value="terms" data-testid="tab-terms">
+                <FileText className="h-4 w-4 mr-2" />
+                Terms
               </TabsTrigger>
             </TabsList>
 
@@ -144,6 +149,36 @@ export default function FaqRulesPage() {
                       <h3 className="text-lg font-semibold mb-2">No Rules Published</h3>
                       <p className="text-muted-foreground max-w-sm">
                         The hackathon rules haven't been published yet. Check back later for the official guidelines.
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+              </motion.div>
+            </TabsContent>
+
+            <TabsContent value="terms">
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+              >
+                {termsText ? (
+                  <Card data-testid="terms-content">
+                    <CardContent className="pt-6">
+                      <div className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap" data-testid="text-terms-body">
+                        {termsText}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card data-testid="terms-empty-state">
+                    <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+                      <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-muted mb-4">
+                        <FileText className="h-8 w-8 text-muted-foreground" />
+                      </div>
+                      <h3 className="text-lg font-semibold mb-2">No Terms Published</h3>
+                      <p className="text-muted-foreground max-w-sm">
+                        Terms and conditions haven't been published yet. Check back later.
                       </p>
                     </CardContent>
                   </Card>

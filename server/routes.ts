@@ -278,10 +278,10 @@ export async function registerRoutes(
   });
   
   app.get(api.hackathon.milestones.list.path, async (req, res) => {
-      const milestones = await storage.getMilestones();
-      res.json(milestones);
+      const milestonesList = await storage.getMilestones();
+      res.json(milestonesList);
   });
-  
+
   app.get(api.hackathon.awards.list.path, async (req, res) => {
       const awards = await storage.getAwards();
       res.json(awards);
@@ -543,6 +543,42 @@ export async function registerRoutes(
       if (!ideaId) return res.status(400).json({ message: "ideaId required" });
       const result = await storage.unsetWinner(ideaId);
       res.json(result);
+  });
+
+  // === MILESTONES ADMIN ROUTES ===
+  app.post('/api/milestones', requireAdmin, async (req, res) => {
+      const hackathon = await storage.getHackathon();
+      if (!hackathon) return res.status(400).json({ message: "No active hackathon" });
+      const milestone = await storage.createMilestone({ ...req.body, hackathonId: hackathon.id });
+      res.status(201).json(milestone);
+  });
+
+  app.put('/api/milestones/:id', requireAdmin, async (req, res) => {
+      const updated = await storage.updateMilestone(parseInt(req.params.id), req.body);
+      res.json(updated);
+  });
+
+  app.delete('/api/milestones/:id', requireAdmin, async (req, res) => {
+      await storage.deleteMilestone(parseInt(req.params.id));
+      res.sendStatus(204);
+  });
+
+  // === JUDGE ASSIGNMENT ROUTES ===
+  app.get('/api/admin/assignments', requireAdmin, async (_req, res) => {
+      const assignments = await storage.getJudgeAssignments();
+      res.json(assignments);
+  });
+
+  app.post('/api/admin/assignments', requireAdmin, async (req, res) => {
+      const { ideaId, judgeId } = req.body;
+      if (!ideaId || !judgeId) return res.status(400).json({ message: "ideaId and judgeId required" });
+      const assignment = await storage.assignJudge(ideaId, judgeId);
+      res.status(201).json(assignment);
+  });
+
+  app.delete('/api/admin/assignments/:id', requireAdmin, async (req, res) => {
+      await storage.unassignJudge(parseInt(req.params.id));
+      res.sendStatus(204);
   });
 
   // === ADMIN ANALYTICS ROUTE ===

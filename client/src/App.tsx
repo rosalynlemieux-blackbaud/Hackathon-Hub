@@ -17,6 +17,7 @@ import TeamsPage from "@/pages/teams";
 import ProfilePage from "@/pages/profile";
 import WinnersPage from "@/pages/winners";
 import FaqRulesPage from "@/pages/faq-rules";
+import SwagPage from "@/pages/swag";
 import AdminPage from "@/pages/admin";
 import PeoplePage from "@/pages/people";
 import PersonaSwitcher from "@/components/persona-switcher";
@@ -36,6 +37,7 @@ function Router() {
         <Route path="/winners" component={WinnersPage} />
         <Route path="/faq" component={FaqRulesPage} />
         <Route path="/rules" component={FaqRulesPage} />
+        <Route path="/swag" component={SwagPage} />
         <Route path="/profile" component={ProfilePage} />
         <Route path="/admin" component={AdminPage} />
         

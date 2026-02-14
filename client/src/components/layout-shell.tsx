@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   Lightbulb, Users, Trophy, Settings, LogOut,
   User, Sparkles, LayoutDashboard, UserSearch, HelpCircle,
-  Moon, Sun, ChevronDown, Gavel,
+  Moon, Sun, ChevronDown, Gavel, Gift,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import authLogo from "@assets/1766075907147-by9d299twl9_1771104806071.png";
@@ -84,14 +84,18 @@ function getNavItems(user: any): NavItem[] {
         label: "Settings", href: "/admin", icon: Settings,
         children: [
           { label: "General", href: "/admin" },
+          { label: "Content", href: "/admin?tab=content" },
           { label: "Tracks", href: "/admin?tab=tracks" },
           { label: "Criteria", href: "/admin?tab=criteria" },
           { label: "Awards", href: "/admin?tab=awards" },
+          { label: "Judges", href: "/admin?tab=judges" },
           { label: "Users", href: "/admin?tab=users" },
           { label: "Winners", href: "/admin?tab=winners" },
+          { label: "Analytics", href: "/admin?tab=analytics" },
         ],
       },
       { label: "FAQ & Rules", href: "/faq", icon: HelpCircle },
+      { label: "Swag", href: "/swag", icon: Gift },
     ];
   }
   if (user?.isJudge) {
@@ -100,6 +104,7 @@ function getNavItems(user: any): NavItem[] {
       { label: "Review Ideas", href: "/ideas", icon: Gavel },
       { label: "People", href: "/people", icon: UserSearch },
       { label: "FAQ & Rules", href: "/faq", icon: HelpCircle },
+      { label: "Swag", href: "/swag", icon: Gift },
     ];
   }
   return [
@@ -110,6 +115,7 @@ function getNavItems(user: any): NavItem[] {
     { label: "Winners", href: "/winners", icon: Trophy },
     { label: "Spark AI", href: "/spark", icon: Sparkles },
     { label: "FAQ & Rules", href: "/faq", icon: HelpCircle },
+    { label: "Swag", href: "/swag", icon: Gift },
   ];
 }
 
@@ -166,15 +172,25 @@ function AppSidebar({ user, hackathon }: { user: any; hackathon: any }) {
                         </CollapsibleTrigger>
                         <CollapsibleContent>
                           <SidebarMenuSub>
-                            {item.children.map((child) => (
-                              <SidebarMenuSubItem key={child.label}>
-                                <SidebarMenuSubButton asChild isActive={location === child.href}>
-                                  <Link href={child.href} data-testid={`link-admin-${child.label.toLowerCase()}`}>
-                                    {child.label}
-                                  </Link>
-                                </SidebarMenuSubButton>
-                              </SidebarMenuSubItem>
-                            ))}
+                            {item.children.map((child) => {
+                              const fullUrl = typeof window !== "undefined" ? window.location.pathname + window.location.search : location;
+                              const isChildActive = child.href === "/admin"
+                                ? (fullUrl === "/admin" || fullUrl === "/admin?tab=settings")
+                                : fullUrl === child.href;
+                              return (
+                                <SidebarMenuSubItem key={child.label}>
+                                  <SidebarMenuSubButton asChild isActive={isChildActive}>
+                                    <a href={child.href} data-testid={`link-admin-${child.label.toLowerCase()}`} onClick={(e) => {
+                                      e.preventDefault();
+                                      window.history.pushState({}, "", child.href);
+                                      window.dispatchEvent(new PopStateEvent("popstate"));
+                                    }}>
+                                      {child.label}
+                                    </a>
+                                  </SidebarMenuSubButton>
+                                </SidebarMenuSubItem>
+                              );
+                            })}
                           </SidebarMenuSub>
                         </CollapsibleContent>
                       </SidebarMenuItem>

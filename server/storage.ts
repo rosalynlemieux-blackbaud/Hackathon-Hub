@@ -56,6 +56,8 @@ export interface IStorage {
   submitIdea(id: number): Promise<Idea>;
   voteIdea(id: number, userId: number): Promise<number>; // Returns new count
   assignJudge(ideaId: number, judgeId: number): Promise<any>;
+  getJudgeAssignments(): Promise<any[]>;
+  unassignJudge(assignmentId: number): Promise<void>;
 
   // Comments
   getComments(ideaId: number): Promise<(Comment & { author: User })[]>;
@@ -336,6 +338,26 @@ export class DatabaseStorage implements IStorage {
   async assignJudge(ideaId: number, judgeId: number): Promise<any> {
     const [assignment] = await db.insert(judgeAssignments).values({ ideaId, judgeId }).returning();
     return assignment;
+  }
+
+  async getJudgeAssignments(): Promise<any[]> {
+    const rows = await db.select({
+      assignment: judgeAssignments,
+      idea: ideas,
+      judge: users,
+    })
+    .from(judgeAssignments)
+    .innerJoin(ideas, eq(judgeAssignments.ideaId, ideas.id))
+    .innerJoin(users, eq(judgeAssignments.judgeId, users.id));
+    return rows.map(r => ({
+      ...r.assignment,
+      idea: r.idea,
+      judge: { id: r.judge.id, name: r.judge.name, email: r.judge.email },
+    }));
+  }
+
+  async unassignJudge(assignmentId: number): Promise<void> {
+    await db.delete(judgeAssignments).where(eq(judgeAssignments.id, assignmentId));
   }
 
   // === TEAMS ===
