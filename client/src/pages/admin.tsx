@@ -1214,11 +1214,10 @@ function WinnersTab() {
     return <div className="flex items-center justify-center p-8"><Loader2 className="h-6 w-6 animate-spin" /></div>;
   }
 
-  const submittedIdeas = allIdeas?.filter((i: any) => i.status === "submitted") || [];
-  const winnerIdeas = allIdeas?.filter((i: any) => i.status === "winner") || [];
+  const eligibleIdeas = allIdeas?.filter((i: any) => i.status === "submitted" || i.status === "winner") || [];
 
-  const getWinnerForAward = (awardId: number) => winnerIdeas.find((i: any) => i.winnerAwardId === awardId);
-  const getCandidatesForAward = (awardId: number) => submittedIdeas.filter((i: any) => !i.winnerAwardId || i.winnerAwardId !== awardId);
+  const getWinnerForAward = (awardId: number) => eligibleIdeas.find((i: any) => i.winnerAwardId === awardId);
+  const getCandidatesForAward = (awardId: number) => eligibleIdeas.filter((i: any) => i.winnerAwardId !== awardId);
 
   return (
     <div className="space-y-6">
@@ -1265,7 +1264,7 @@ function WinnersTab() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <Label className="text-sm text-muted-foreground">Select a winner from submitted ideas:</Label>
+                    <Label className="text-sm text-muted-foreground">Select a winner from eligible ideas:</Label>
                     {candidates.length === 0 ? (
                       <p className="text-sm text-muted-foreground text-center py-2">No submitted ideas available.</p>
                     ) : (
