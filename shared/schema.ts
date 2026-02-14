@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb, date, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, date, primaryKey, real } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -92,7 +92,7 @@ export const judgingCriteria = pgTable("judging_criteria", {
   bulletPoints: jsonb("bullet_points").$type<string[]>(),
   icon: text("icon"),
   maxScore: integer("max_score").default(10),
-  weight: integer("weight").default(1),
+  weight: real("weight").default(1),
   sortOrder: integer("sort_order").default(0),
 });
 
