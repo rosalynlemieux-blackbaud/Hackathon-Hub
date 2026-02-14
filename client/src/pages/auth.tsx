@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { useLocation, useSearch } from "wouter";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import authLogo from "@assets/1766075907147-by9d299twl9_1771104806071.png";
 
 export default function AuthPage() {
   const { login, register, isLoggingIn, isRegistering, user } = useAuth();
@@ -61,15 +62,13 @@ export default function AuthPage() {
       <div className="absolute top-1/3 right-1/4 w-5 h-5 rotate-45 bg-lime/60 rounded-sm pointer-events-none" />
       <div className="absolute bottom-1/4 left-20 w-16 h-16 rounded-full bg-lime/30 pointer-events-none" />
 
-      <Sparkles className="absolute top-16 left-1/3 h-6 w-6 text-primary/30 pointer-events-none" />
-      <Sparkles className="absolute bottom-20 right-1/4 h-5 w-5 text-primary/20 pointer-events-none" />
+      <div className="absolute top-16 left-1/3 h-6 w-6 rounded-full bg-teal/20 pointer-events-none" />
+      <div className="absolute bottom-20 right-1/4 h-5 w-5 rounded-full bg-cyan/20 pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-md mx-4 animate-scale-in" data-testid="auth-card">
         <div className="bg-card/95 backdrop-blur-sm rounded-2xl shadow-2xl p-8 md:p-10 border border-border/30">
           <div className="text-center mb-8">
-            <div className="mx-auto mb-4 h-16 w-16 rounded-xl bg-gradient-hero flex items-center justify-center">
-              <Sparkles className="h-8 w-8 text-white" />
-            </div>
+            <img src={authLogo} alt="Off the Grid" className="mx-auto mb-4 h-20 w-20 object-contain" data-testid="img-auth-logo" />
             <h1 className="font-display text-3xl md:text-4xl font-bold" data-testid="text-auth-title">
               Off the Grid
             </h1>

@@ -15,6 +15,32 @@ import {
   ArrowRight,
 } from "lucide-react";
 
+import heroBanner from "@assets/1766074728412-z9uh3crmeq_1771104806068.png";
+import iconBrainstorm from "@assets/1766075896100-1xpzjavo3zp_1771104806070.png";
+import iconJudging from "@assets/1766075915149-17u14y426ct_1771104806071.png";
+import iconAwards from "@assets/1766075923312-x72i061dred_1771104806072.png";
+import trackDeepDive from "@assets/1766076080209-uwwk1aofcx_1771104806072.png";
+import trackSmartSync from "@assets/1766076089511-jk65h1t9fr_1771104806073.png";
+import trackFunInSun from "@assets/1766076098776-h8l65wyb4rg_1771104806073.png";
+
+const TRACK_LOGOS: Record<string, string> = {
+  "navigate the ai depths": trackDeepDive,
+  "where ideas make waves": trackSmartSync,
+  "stay cool with code": trackFunInSun,
+  "ai acceleration": trackDeepDive,
+  "connected systems": trackSmartSync,
+  "just for fun": trackFunInSun,
+  "deep dive": trackDeepDive,
+  "smart sync": trackSmartSync,
+  "fun in the sun": trackFunInSun,
+};
+
+function getTrackLogo(track: any): string | null {
+  const taglineKey = (track.tagline || "").toLowerCase().trim();
+  const nameKey = (track.name || "").toLowerCase().trim();
+  return TRACK_LOGOS[taglineKey] || TRACK_LOGOS[nameKey] || null;
+}
+
 function diceBearUrl(name: string) {
   return `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}`;
 }
@@ -33,9 +59,15 @@ function HeroSection({ user, hackathon }: { user: any; hackathon: any }) {
     : hackathon?.description || "Unleash your creativity and build the future of social good technology.";
 
   return (
-    <div className="relative rounded-2xl bg-gradient-hero p-8 text-white overflow-hidden mb-8" data-testid="hero-section">
-      <div className="absolute inset-0 opacity-5" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E\")" }} />
-      <div className="relative z-10">
+    <div className="relative rounded-2xl overflow-hidden mb-8" data-testid="hero-section">
+      <img
+        src={heroBanner}
+        alt=""
+        className="absolute inset-0 w-full h-full object-cover"
+        aria-hidden="true"
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/40 to-transparent" />
+      <div className="relative z-10 p-8 text-white">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="flex-1">
             {roleLabel && (
@@ -48,25 +80,25 @@ function HeroSection({ user, hackathon }: { user: any; hackathon: any }) {
             <h1 className="text-3xl md:text-4xl font-bold font-display mb-3" data-testid="text-hero-title">
               {greeting}
             </h1>
-            <p className="text-blue-100 text-lg max-w-2xl mb-6">{subtitle}</p>
+            <p className="text-white/80 text-lg max-w-2xl mb-6">{subtitle}</p>
             <div className="flex items-center gap-3 flex-wrap">
               {!user?.isJudge && (
                 <Link href="/spark">
-                  <Button className="bg-white/20 hover:bg-white/30 text-white border-white/20 gap-2" data-testid="button-hero-spark">
+                  <Button className="bg-white/20 text-white border-white/20 gap-2 backdrop-blur-sm" variant="outline" data-testid="button-hero-spark">
                     <Sparkles className="h-4 w-4" /> Spark an Idea
                   </Button>
                 </Link>
               )}
               {user?.isJudge && (
                 <Link href="/ideas">
-                  <Button className="bg-white/20 hover:bg-white/30 text-white border-white/20 gap-2" data-testid="button-hero-review">
+                  <Button className="bg-white/20 text-white border-white/20 gap-2 backdrop-blur-sm" variant="outline" data-testid="button-hero-review">
                     <Gavel className="h-4 w-4" /> Start Reviewing
                   </Button>
                 </Link>
               )}
               {user?.isAdmin && (
                 <Link href="/admin">
-                  <Button className="bg-white/20 hover:bg-white/30 text-white border-white/20 gap-2" data-testid="button-hero-settings">
+                  <Button className="bg-white/20 text-white border-white/20 gap-2 backdrop-blur-sm" variant="outline" data-testid="button-hero-settings">
                     <Settings className="h-4 w-4" /> Event Settings
                   </Button>
                 </Link>
@@ -80,6 +112,104 @@ function HeroSection({ user, hackathon }: { user: any; hackathon: any }) {
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function LandingPage({ hackathon, tracks }: { hackathon: any; tracks: any[] }) {
+  const features = [
+    { title: "Brainstorm Ideas", desc: "Use Spark AI to generate innovative hackathon concepts and collaborate with teammates.", img: iconBrainstorm },
+    { title: "Expert Judging", desc: "Ideas are evaluated by industry experts across multiple criteria for fair scoring.", img: iconJudging },
+    { title: "Win Awards", desc: "Top ideas earn recognition and prizes across multiple award categories.", img: iconAwards },
+  ];
+
+  return (
+    <div className="animate-fade-in" data-testid="landing-page">
+      <div className="relative rounded-2xl overflow-hidden mb-12" data-testid="hero-section">
+        <img
+          src={heroBanner}
+          alt="Off the Grid Virtual Hackathon"
+          className="w-full h-auto object-cover"
+          data-testid="img-hero-banner"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" />
+        <div className="absolute inset-0 flex items-center">
+          <div className="p-8 md:p-12 max-w-2xl">
+            <h1 className="text-4xl md:text-5xl font-bold font-display text-white mb-4" data-testid="text-hero-title">
+              {hackathon?.name || "Off the Grid"}
+            </h1>
+            <p className="text-lg text-white/80 mb-8 max-w-xl">
+              {hackathon?.description || "Unleash your creativity and build the future of social good technology."}
+            </p>
+            <div className="flex items-center gap-4 flex-wrap">
+              <Link href="/auth?tab=register">
+                <Button size="lg" className="bg-gradient-primary text-white" data-testid="button-get-started">Get Started</Button>
+              </Link>
+              <Link href="/faq">
+                <Button size="lg" variant="outline" className="gap-2 bg-white/10 text-white border-white/30 backdrop-blur-sm" data-testid="button-learn-more">
+                  Learn More <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-12" data-testid="features-section">
+        <h2 className="text-2xl font-bold font-display text-center mb-8">How It Works</h2>
+        <div className="grid gap-6 md:grid-cols-3">
+          {features.map((f) => (
+            <Card key={f.title} className="text-center" data-testid={`card-feature-${f.title.toLowerCase().replace(/\s+/g, "-")}`}>
+              <CardContent className="p-6">
+                <img src={f.img} alt={f.title} className="h-20 w-20 mx-auto mb-4 object-contain" />
+                <h3 className="font-display font-bold text-lg mb-2">{f.title}</h3>
+                <p className="text-sm text-muted-foreground">{f.desc}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      {tracks && tracks.length > 0 && (
+        <div className="mb-12" data-testid="tracks-landing-section">
+          <h2 className="text-2xl font-bold font-display text-center mb-8">Challenge Tracks</h2>
+          <div className="grid gap-6 md:grid-cols-3">
+            {tracks.map((track) => {
+              const logo = getTrackLogo(track);
+              return (
+                <Card key={track.id} className="hover-card text-center" data-testid={`card-track-${track.id}`}>
+                  <CardContent className="p-6">
+                    {logo ? (
+                      <img src={logo} alt={track.name} className="h-24 w-24 mx-auto mb-4 object-contain" data-testid={`img-track-${track.id}`} />
+                    ) : (
+                      <div className="h-24 w-24 mx-auto mb-4 rounded-xl bg-primary/10 flex items-center justify-center">
+                        <Target className="h-10 w-10 text-primary" />
+                      </div>
+                    )}
+                    <h3 className="font-display font-bold text-lg">{track.name}</h3>
+                    {track.tagline && <p className="text-sm text-primary mt-1">{track.tagline}</p>}
+                    {track.description && (
+                      <p className="text-sm text-muted-foreground mt-2 line-clamp-3">{track.description}</p>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="text-center py-12 rounded-2xl bg-gradient-accent mb-8" data-testid="cta-section">
+        <h2 className="text-2xl font-bold font-display mb-3">Ready to Innovate?</h2>
+        <p className="text-muted-foreground mb-6 max-w-md mx-auto">
+          Join your colleagues in building creative solutions for social good.
+        </p>
+        <Link href="/auth?tab=register">
+          <Button size="lg" className="bg-gradient-primary text-white" data-testid="button-cta-signup">
+            Sign Up Now
+          </Button>
+        </Link>
       </div>
     </div>
   );
@@ -227,24 +357,31 @@ function TracksSection({ tracks }: { tracks: any[] }) {
     <div className="mb-8" data-testid="tracks-section">
       <h2 className="text-xl font-bold font-display mb-4">Challenge Tracks</h2>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {tracks.map((track) => (
-          <Card key={track.id} className="hover-card" data-testid={`card-track-${track.id}`}>
-            <CardContent className="p-4">
-              <div className="flex items-start gap-3">
-                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                  <Target className="h-6 w-6" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold">{track.name}</h3>
-                  {track.tagline && <p className="text-xs text-primary">{track.tagline}</p>}
-                  {track.description && (
-                    <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{track.description}</p>
+        {tracks.map((track) => {
+          const logo = getTrackLogo(track);
+          return (
+            <Card key={track.id} className="hover-card" data-testid={`card-track-${track.id}`}>
+              <CardContent className="p-4">
+                <div className="flex items-start gap-3">
+                  {logo ? (
+                    <img src={logo} alt={track.name} className="h-14 w-14 object-contain shrink-0 rounded-lg" data-testid={`img-track-${track.id}`} />
+                  ) : (
+                    <div className="h-14 w-14 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                      <Target className="h-7 w-7" />
+                    </div>
                   )}
+                  <div className="min-w-0">
+                    <h3 className="font-semibold">{track.name}</h3>
+                    {track.tagline && <p className="text-xs text-primary">{track.tagline}</p>}
+                    {track.description && (
+                      <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{track.description}</p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
     </div>
   );
@@ -290,7 +427,7 @@ function AwardsSection() {
           <Card key={a.id} className="border-success/20" data-testid={`card-award-${a.id}`}>
             <CardContent className="p-4">
               <div className="flex items-start gap-3">
-                <Trophy className="h-5 w-5 text-success shrink-0 mt-0.5" />
+                <img src={iconAwards} alt="" className="h-10 w-10 object-contain shrink-0" />
                 <div>
                   <h3 className="font-semibold text-sm">{a.name}</h3>
                   {a.prize && <p className="text-xs text-success mt-0.5">{a.prize}</p>}
@@ -355,29 +492,7 @@ export default function Home() {
   }
 
   if (!user) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <div className="h-16 w-16 rounded-2xl bg-gradient-hero flex items-center justify-center mb-6">
-          <Sparkles className="h-8 w-8 text-white" />
-        </div>
-        <h1 className="text-4xl font-bold font-display mb-4">
-          {hackathon?.name || "Off the Grid"}
-        </h1>
-        <p className="text-lg text-muted-foreground max-w-xl mb-8">
-          {hackathon?.description || "Unleash your creativity and build the future of social good technology."}
-        </p>
-        <div className="flex items-center gap-4">
-          <Link href="/auth?tab=register">
-            <Button size="lg" className="bg-gradient-primary text-white">Get Started</Button>
-          </Link>
-          <Link href="/faq">
-            <Button size="lg" variant="outline" className="gap-2">
-              Learn More <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
-        </div>
-      </div>
-    );
+    return <LandingPage hackathon={hackathon} tracks={tracks || []} />;
   }
 
   return (

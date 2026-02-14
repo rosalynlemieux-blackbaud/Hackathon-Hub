@@ -8,6 +8,7 @@ import {
   Moon, Sun, ChevronDown, Gavel,
 } from "lucide-react";
 import { useState, useEffect } from "react";
+import authLogo from "@assets/1766075907147-by9d299twl9_1771104806071.png";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -133,9 +134,7 @@ function AppSidebar({ user, hackathon }: { user: any; hackathon: any }) {
     <Sidebar data-testid="sidebar">
       <SidebarHeader className="p-4 border-b">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-lg bg-gradient-hero flex items-center justify-center shrink-0">
-            <Sparkles className="h-5 w-5 text-white" />
-          </div>
+          <img src={authLogo} alt="Off the Grid" className="h-9 w-9 object-contain shrink-0" />
           <div className="min-w-0">
             <div className="font-display text-sm font-bold leading-tight truncate" data-testid="text-sidebar-title">
               {hackathon?.name || "Off the Grid"}
@@ -253,9 +252,7 @@ export default function LayoutShell({ children }: { children: React.ReactNode })
                 )}
                 {!user && (
                   <Link href="/" className="flex items-center gap-2.5">
-                    <div className="h-9 w-9 rounded-lg bg-gradient-hero flex items-center justify-center">
-                      <Sparkles className="h-5 w-5 text-white" />
-                    </div>
+                    <img src={authLogo} alt="Off the Grid" className="h-9 w-9 object-contain" />
                     <div>
                       <div className="font-display text-lg font-bold leading-tight" data-testid="text-app-title">
                         {hackathon?.name || "Off the Grid"}
