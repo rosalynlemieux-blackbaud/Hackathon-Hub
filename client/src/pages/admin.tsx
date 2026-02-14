@@ -1416,12 +1416,28 @@ export default function AdminPage() {
   const { user, isLoading } = useAuth();
   const [location, setLocation] = useLocation();
 
-  const searchParams = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-  const rawTab = searchParams.get("tab") || "settings";
-  const tabFromUrl = rawTab === "general" ? "settings" : rawTab;
+  const getTabFromUrl = () => {
+    const params = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+    const raw = params.get("tab") || "settings";
+    return raw === "general" ? "settings" : raw;
+  };
+
+  const [activeTab, setActiveTab] = useState(getTabFromUrl);
+
+  useEffect(() => {
+    setActiveTab(getTabFromUrl());
+  }, [location]);
+
+  useEffect(() => {
+    const onPopState = () => setActiveTab(getTabFromUrl());
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   const handleTabChange = (value: string) => {
-    setLocation(value === "settings" ? "/admin" : `/admin?tab=${value}`);
+    setActiveTab(value);
+    const newUrl = value === "settings" ? "/admin" : `/admin?tab=${value}`;
+    window.history.pushState(null, "", newUrl);
   };
 
   useEffect(() => {
@@ -1445,7 +1461,7 @@ export default function AdminPage() {
         <p className="text-muted-foreground">Manage hackathon settings, tracks, criteria, awards, and users.</p>
       </div>
 
-      <Tabs value={tabFromUrl} onValueChange={handleTabChange} data-testid="admin-tabs">
+      <Tabs value={activeTab} onValueChange={handleTabChange} data-testid="admin-tabs">
         <TabsList className="mb-6 flex-wrap" data-testid="admin-tabs-list">
           <TabsTrigger value="settings" data-testid="tab-settings"><Settings className="h-4 w-4 mr-1" />General</TabsTrigger>
           <TabsTrigger value="content" data-testid="tab-content"><FileText className="h-4 w-4 mr-1" />Content</TabsTrigger>
