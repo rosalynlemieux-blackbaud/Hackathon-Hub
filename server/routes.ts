@@ -133,6 +133,29 @@ export async function registerRoutes(
     res.json(sanitizeUser(req.user));
   });
 
+  app.get("/api/auth/personas", async (_req, res) => {
+    const allUsers = await storage.getAllUsers();
+    const personas = allUsers.map((u: any) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      isAdmin: u.isAdmin,
+      isJudge: u.isJudge,
+    }));
+    res.json(personas);
+  });
+
+  app.post("/api/auth/impersonate", async (req, res) => {
+    const { userId } = req.body;
+    if (!userId) return res.status(400).json({ message: "userId required" });
+    const user = await storage.getUser(userId);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    req.login(user, (err) => {
+      if (err) return res.status(500).json({ message: "Login failed" });
+      res.json(sanitizeUser(user));
+    });
+  });
+
   // === BLACKBAUD AUTH ===
   function getBaseUrl(req: Request): string {
       const proto = req.get("x-forwarded-proto") || req.protocol;

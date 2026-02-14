@@ -19,6 +19,7 @@ import WinnersPage from "@/pages/winners";
 import FaqRulesPage from "@/pages/faq-rules";
 import AdminPage from "@/pages/admin";
 import PeoplePage from "@/pages/people";
+import PersonaSwitcher from "@/components/persona-switcher";
 
 function Router() {
   return (
@@ -50,6 +51,7 @@ function App() {
       <TooltipProvider>
         <Toaster />
         <Router />
+        <PersonaSwitcher />
       </TooltipProvider>
     </QueryClientProvider>
   );
