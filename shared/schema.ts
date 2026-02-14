@@ -144,6 +144,7 @@ export const ideas = pgTable("ideas", {
   title: text("title").notNull(),
   description: text("description").notNull(),
   status: text("status").$type<"draft" | "public" | "submitted" | "winner" | "archived">().default("draft"),
+  winnerAwardId: integer("winner_award_id"),
   tags: text("tags").array(),
   videoUrl: text("video_url"),
   repoUrl: text("repo_url"),

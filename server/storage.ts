@@ -77,6 +77,10 @@ export interface IStorage {
   // Winners
   getWinners(): Promise<any[]>;
   setWinner(awardId: number, ideaId: number): Promise<any>;
+  unsetWinner(ideaId: number): Promise<any>;
+
+  // Analytics
+  getAnalytics(): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -432,7 +436,7 @@ export class DatabaseStorage implements IStorage {
       })
       .from(ideas)
       .innerJoin(users, eq(ideas.authorId, users.id))
-      .where(eq(ideas.status, 'winner'));
+      .where(and(eq(ideas.status, 'winner'), eq(ideas.winnerAwardId, award.id)));
 
       results.push({
         ...award,
@@ -443,8 +447,50 @@ export class DatabaseStorage implements IStorage {
   }
 
   async setWinner(awardId: number, ideaId: number): Promise<any> {
-    const [updated] = await db.update(ideas).set({ status: 'winner' }).where(eq(ideas.id, ideaId)).returning();
+    const [updated] = await db.update(ideas).set({ status: 'winner', winnerAwardId: awardId }).where(eq(ideas.id, ideaId)).returning();
     return updated;
+  }
+
+  async unsetWinner(ideaId: number): Promise<any> {
+    const [updated] = await db.update(ideas).set({ status: 'submitted', winnerAwardId: null }).where(eq(ideas.id, ideaId)).returning();
+    return updated;
+  }
+
+  async getAnalytics(): Promise<any> {
+    const allIdeas = await db.select().from(ideas);
+    const allTeamsList = await db.select().from(teams);
+    const allMembers = await db.select().from(teamMembers);
+    const allUsersList = await db.select().from(users);
+    const allRatings = await db.select().from(ideaRatings);
+    const allTracks = await db.select().from(tracks);
+
+    const ideasByStatus: Record<string, number> = {};
+    for (const idea of allIdeas) {
+      const s = idea.status || 'draft';
+      ideasByStatus[s] = (ideasByStatus[s] || 0) + 1;
+    }
+
+    const ideasByTrack: Record<string, number> = {};
+    for (const idea of allIdeas) {
+      const track = allTracks.find(t => t.id === idea.trackId);
+      const name = track?.name || 'Unassigned';
+      ideasByTrack[name] = (ideasByTrack[name] || 0) + 1;
+    }
+
+    const totalVotes = allIdeas.reduce((sum, i) => sum + (i.voteCount || 0), 0);
+
+    return {
+      totalUsers: allUsersList.length,
+      totalIdeas: allIdeas.length,
+      totalTeams: allTeamsList.length,
+      totalMembers: allMembers.length,
+      totalRatings: allRatings.length,
+      totalVotes,
+      ideasByStatus,
+      ideasByTrack,
+      judges: allUsersList.filter(u => u.isJudge).length,
+      admins: allUsersList.filter(u => u.isAdmin).length,
+    };
   }
 }
 

@@ -20,7 +20,8 @@ import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Settings, Layers, Award as AwardIcon, Users, Trash2, Plus, Edit, Shield, Crown, Loader2, Scale } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Settings, Layers, Award as AwardIcon, Users, Trash2, Plus, Edit, Shield, Crown, Loader2, Scale, Trophy, BarChart3, CheckCircle2, XCircle } from "lucide-react";
 
 function GeneralSettingsTab() {
   const { hackathon, isLoading, updateHackathon, isUpdating } = useHackathon();
@@ -870,6 +871,248 @@ function UsersTab() {
   );
 }
 
+function WinnersTab() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const { data: awardsList, isLoading: awardsLoading } = useQuery<Award[]>({
+    queryKey: ["/api/awards"],
+  });
+
+  const { data: allIdeas, isLoading: ideasLoading } = useQuery<any[]>({
+    queryKey: ["/api/ideas"],
+  });
+
+  const setWinnerMutation = useMutation({
+    mutationFn: async ({ awardId, ideaId }: { awardId: number; ideaId: number }) => {
+      await apiRequest("POST", "/api/admin/winners", { awardId, ideaId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/winners"] });
+      toast({ title: "Winner declared" });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const unsetWinnerMutation = useMutation({
+    mutationFn: async (ideaId: number) => {
+      await apiRequest("DELETE", "/api/admin/winners", { ideaId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/winners"] });
+      toast({ title: "Winner removed" });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  if (awardsLoading || ideasLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  }
+
+  const submittedIdeas = allIdeas?.filter((i: any) => i.status === "submitted") || [];
+  const winnerIdeas = allIdeas?.filter((i: any) => i.status === "winner") || [];
+
+  const getWinnerForAward = (awardId: number) => winnerIdeas.find((i: any) => i.winnerAwardId === awardId);
+  const getCandidatesForAward = (awardId: number) => submittedIdeas.filter((i: any) => !i.winnerAwardId || i.winnerAwardId !== awardId);
+
+  return (
+    <div className="space-y-6">
+      {(!awardsList || awardsList.length === 0) ? (
+        <Card>
+          <CardContent className="text-center py-8">
+            <p className="text-muted-foreground">Create awards first in the Awards tab before declaring winners.</p>
+          </CardContent>
+        </Card>
+      ) : (
+        awardsList.map((award) => {
+          const currentWinner = getWinnerForAward(award.id);
+          const candidates = getCandidatesForAward(award.id);
+          return (
+            <Card key={award.id}>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Trophy className="h-4 w-4 text-yellow-500" />
+                    {award.name}
+                  </CardTitle>
+                  {award.prize && <p className="text-sm text-muted-foreground mt-1">{award.prize}</p>}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {currentWinner ? (
+                  <div data-testid={`winner-item-${currentWinner.id}`} className="flex items-center justify-between gap-2 border rounded-md p-3 bg-yellow-500/5">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium">{currentWinner.title}</p>
+                      <p className="text-sm text-muted-foreground truncate">by {currentWinner.author?.name}</p>
+                    </div>
+                    <Badge variant="default" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20">
+                      <CheckCircle2 className="h-3 w-3 mr-1" /> Winner
+                    </Badge>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      data-testid={`button-remove-winner-${currentWinner.id}`}
+                      disabled={unsetWinnerMutation.isPending}
+                      onClick={() => unsetWinnerMutation.mutate(currentWinner.id)}
+                    >
+                      <XCircle className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <Label className="text-sm text-muted-foreground">Select a winner from submitted ideas:</Label>
+                    {candidates.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-2">No submitted ideas available.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {candidates.map((idea: any) => (
+                          <div key={idea.id} data-testid={`award-${award.id}-idea-${idea.id}`} className="flex items-center justify-between gap-2 border rounded-md p-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium">{idea.title}</p>
+                              <p className="text-xs text-muted-foreground">by {idea.author?.name}</p>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              data-testid={`button-set-winner-${award.id}-${idea.id}`}
+                              disabled={setWinnerMutation.isPending}
+                              onClick={() => setWinnerMutation.mutate({ awardId: award.id, ideaId: idea.id })}
+                            >
+                              <Trophy className="h-3 w-3 mr-1" /> Declare Winner
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+function AnalyticsTab() {
+  const { data: analytics, isLoading } = useQuery<any>({
+    queryKey: ["/api/admin/analytics"],
+  });
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  }
+
+  if (!analytics) {
+    return <p className="text-sm text-muted-foreground text-center py-4">No data available.</p>;
+  }
+
+  const summaryStats = [
+    { label: "Total Users", value: analytics.totalUsers, color: "text-primary" },
+    { label: "Total Ideas", value: analytics.totalIdeas, color: "text-info" },
+    { label: "Total Teams", value: analytics.totalTeams, color: "text-success" },
+    { label: "Team Members", value: analytics.totalMembers, color: "text-warning" },
+    { label: "Total Ratings", value: analytics.totalRatings, color: "text-muted-foreground" },
+    { label: "Total Votes", value: analytics.totalVotes, color: "text-primary" },
+    { label: "Judges", value: analytics.judges, color: "text-warning" },
+    { label: "Admins", value: analytics.admins, color: "text-success" },
+  ];
+
+  const statusEntries = Object.entries(analytics.ideasByStatus || {}) as [string, number][];
+  const trackEntries = Object.entries(analytics.ideasByTrack || {}) as [string, number][];
+
+  const statusColors: Record<string, string> = {
+    draft: "bg-muted text-muted-foreground",
+    submitted: "bg-primary/10 text-primary",
+    winner: "bg-yellow-500/10 text-yellow-600",
+    archived: "bg-destructive/10 text-destructive",
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4" data-testid="analytics-summary">
+        {summaryStats.map((s) => (
+          <Card key={s.label}>
+            <CardContent className="p-4 text-center">
+              <div className={`text-2xl font-bold font-display ${s.color}`}>{s.value}</div>
+              <div className="text-xs text-muted-foreground mt-1">{s.label}</div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Ideas by Status</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {statusEntries.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No ideas yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {statusEntries.map(([status, count]) => {
+                  const total = analytics.totalIdeas || 1;
+                  const pct = Math.round((count / total) * 100);
+                  return (
+                    <div key={status} data-testid={`analytics-status-${status}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <Badge className={statusColors[status] || "bg-muted text-muted-foreground"}>
+                          {status.charAt(0).toUpperCase() + status.slice(1)}
+                        </Badge>
+                        <span className="text-sm font-medium">{count} ({pct}%)</span>
+                      </div>
+                      <div className="h-2 bg-muted rounded-full overflow-hidden">
+                        <div className="h-full bg-primary/60 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Ideas by Track</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {trackEntries.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No ideas yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {trackEntries.map(([track, count]) => {
+                  const total = analytics.totalIdeas || 1;
+                  const pct = Math.round((count / total) * 100);
+                  return (
+                    <div key={track} data-testid={`analytics-track-${track}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-sm font-medium">{track}</span>
+                        <span className="text-sm text-muted-foreground">{count} ({pct}%)</span>
+                      </div>
+                      <div className="h-2 bg-muted rounded-full overflow-hidden">
+                        <div className="h-full bg-success/60 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
@@ -901,14 +1144,18 @@ export default function AdminPage() {
           <TabsTrigger value="tracks" data-testid="tab-tracks"><Layers className="h-4 w-4 mr-1" />Tracks</TabsTrigger>
           <TabsTrigger value="criteria" data-testid="tab-criteria"><Scale className="h-4 w-4 mr-1" />Criteria</TabsTrigger>
           <TabsTrigger value="awards" data-testid="tab-awards"><AwardIcon className="h-4 w-4 mr-1" />Awards</TabsTrigger>
+          <TabsTrigger value="winners" data-testid="tab-winners"><Trophy className="h-4 w-4 mr-1" />Winners</TabsTrigger>
           <TabsTrigger value="users" data-testid="tab-users"><Users className="h-4 w-4 mr-1" />Users</TabsTrigger>
+          <TabsTrigger value="analytics" data-testid="tab-analytics"><BarChart3 className="h-4 w-4 mr-1" />Analytics</TabsTrigger>
         </TabsList>
 
         <TabsContent value="settings"><GeneralSettingsTab /></TabsContent>
         <TabsContent value="tracks"><TracksTab /></TabsContent>
         <TabsContent value="criteria"><CriteriaTab /></TabsContent>
         <TabsContent value="awards"><AwardsTab /></TabsContent>
+        <TabsContent value="winners"><WinnersTab /></TabsContent>
         <TabsContent value="users"><UsersTab /></TabsContent>
+        <TabsContent value="analytics"><AnalyticsTab /></TabsContent>
       </Tabs>
     </div>
   );

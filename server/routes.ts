@@ -530,6 +530,27 @@ export async function registerRoutes(
       res.json(sanitizeUser(updated));
   });
 
+  // === ADMIN WINNERS ROUTES ===
+  app.post('/api/admin/winners', requireAdmin, async (req, res) => {
+      const { awardId, ideaId } = req.body;
+      if (!awardId || !ideaId) return res.status(400).json({ message: "awardId and ideaId required" });
+      const result = await storage.setWinner(awardId, ideaId);
+      res.json(result);
+  });
+
+  app.delete('/api/admin/winners', requireAdmin, async (req, res) => {
+      const { ideaId } = req.body;
+      if (!ideaId) return res.status(400).json({ message: "ideaId required" });
+      const result = await storage.unsetWinner(ideaId);
+      res.json(result);
+  });
+
+  // === ADMIN ANALYTICS ROUTE ===
+  app.get('/api/admin/analytics', requireAdmin, async (_req, res) => {
+      const analytics = await storage.getAnalytics();
+      res.json(analytics);
+  });
+
   // === PEOPLE ROUTE (public directory) ===
   app.get('/api/people', async (req, res) => {
       const allUsers = await storage.getAllUsers();

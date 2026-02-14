@@ -1,17 +1,38 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useLocation } from "wouter";
-import { Loader2, X, Plus } from "lucide-react";
+import { Loader2, X, Plus, Moon, Sun, Check, ExternalLink, Building2, MapPin, Briefcase, Phone } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile, useUpdateProfile } from "@/hooks/use-profile";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import authLogo from "@assets/1766075907147-by9d299twl9_1771104806071.png";
+
+const AVATAR_STYLES = [
+  { id: "initials", label: "Initials" },
+  { id: "bottts", label: "Robots" },
+  { id: "adventurer", label: "Adventurer" },
+  { id: "avataaars", label: "Avataaars" },
+  { id: "big-ears", label: "Big Ears" },
+  { id: "lorelei", label: "Lorelei" },
+  { id: "micah", label: "Micah" },
+  { id: "miniavs", label: "Mini" },
+  { id: "open-peeps", label: "Open Peeps" },
+  { id: "pixel-art", label: "Pixel Art" },
+  { id: "thumbs", label: "Thumbs" },
+  { id: "shapes", label: "Shapes" },
+];
+
+function getDiceBearUrl(style: string, seed: string) {
+  return `https://api.dicebear.com/7.x/${style}/svg?seed=${encodeURIComponent(seed)}`;
+}
 
 interface ProfileFormValues {
   name: string;
@@ -32,6 +53,13 @@ export default function ProfilePage() {
   const [interests, setInterests] = useState<string[]>([]);
   const [skillInput, setSkillInput] = useState("");
   const [interestInput, setInterestInput] = useState("");
+  const [selectedStyle, setSelectedStyle] = useState("initials");
+  const [dark, setDark] = useState(() => {
+    if (typeof window !== "undefined") {
+      return document.documentElement.classList.contains("dark");
+    }
+    return false;
+  });
 
   const form = useForm<ProfileFormValues>({
     defaultValues: {
@@ -56,6 +84,12 @@ export default function ProfilePage() {
       });
       setSkills(data.profile?.skills || []);
       setInterests(data.profile?.interests || []);
+
+      const currentAvatar = data.user.avatarUrl || "";
+      const styleMatch = currentAvatar.match(/dicebear\.com\/7\.x\/([^/]+)\//);
+      if (styleMatch) {
+        setSelectedStyle(styleMatch[1]);
+      }
     }
   }, [data, form]);
 
@@ -102,9 +136,13 @@ export default function ProfilePage() {
     setInterests((prev) => prev.filter((i) => i !== interest));
   };
 
+  const displayName = form.watch("name") || data?.user.name || "";
+  const avatarUrl = getDiceBearUrl(selectedStyle, displayName);
+
   const onSubmit = (values: ProfileFormValues) => {
     updateProfile.mutate({
       name: values.name,
+      avatarUrl,
       department: values.department,
       location: values.location,
       jobTitle: values.jobTitle,
@@ -115,8 +153,15 @@ export default function ProfilePage() {
     });
   };
 
-  const displayName = form.watch("name") || data?.user.name || "";
-  const avatarUrl = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName)}`;
+  const toggleDarkMode = () => {
+    const newDark = !dark;
+    setDark(newDark);
+    document.documentElement.classList.toggle("dark", newDark);
+    localStorage.setItem("theme", newDark ? "dark" : "light");
+  };
+
+  const bbLinked = data?.user.blackbaudLinked;
+  const profile = data?.profile;
 
   return (
     <div className="max-w-2xl mx-auto animate-fade-in">
@@ -127,12 +172,138 @@ export default function ProfilePage() {
       <Card className="mb-6">
         <CardContent className="flex items-center gap-4 pt-6">
           <Avatar className="h-16 w-16" data-testid="img-avatar">
-            <AvatarImage src={avatarUrl} alt={displayName} />
+            <AvatarImage src={data?.user.avatarUrl || avatarUrl} alt={displayName} />
             <AvatarFallback>{displayName.charAt(0)}</AvatarFallback>
           </Avatar>
           <div>
             <p className="text-lg font-semibold" data-testid="text-user-name">{displayName}</p>
             <p className="text-sm text-muted-foreground" data-testid="text-user-email">{data?.user.email}</p>
+            <div className="flex items-center gap-1 mt-1 flex-wrap">
+              {user.isAdmin && <Badge variant="default" data-testid="badge-admin">Admin</Badge>}
+              {user.isJudge && <Badge variant="secondary" data-testid="badge-judge">Judge</Badge>}
+              {!user.isAdmin && !user.isJudge && <Badge variant="outline" data-testid="badge-participant">Participant</Badge>}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">Choose Your Avatar</CardTitle>
+          <CardDescription>Pick an avatar style. Your avatar updates when you save your profile.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-3" data-testid="avatar-picker">
+            {AVATAR_STYLES.map((style) => {
+              const styleUrl = getDiceBearUrl(style.id, displayName);
+              const isSelected = selectedStyle === style.id;
+              return (
+                <button
+                  key={style.id}
+                  type="button"
+                  onClick={() => setSelectedStyle(style.id)}
+                  className={`relative flex flex-col items-center gap-1.5 p-2 rounded-md border transition-colors ${
+                    isSelected ? "border-primary bg-primary/5" : "border-transparent hover-elevate"
+                  }`}
+                  data-testid={`button-avatar-${style.id}`}
+                >
+                  <Avatar className="h-12 w-12">
+                    <AvatarImage src={styleUrl} alt={style.label} />
+                    <AvatarFallback>{style.label.charAt(0)}</AvatarFallback>
+                  </Avatar>
+                  <span className="text-xs text-muted-foreground truncate w-full text-center">{style.label}</span>
+                  {isSelected && (
+                    <div className="absolute -top-1 -right-1 h-5 w-5 bg-primary rounded-full flex items-center justify-center">
+                      <Check className="h-3 w-3 text-primary-foreground" />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <img src={authLogo} alt="Blackbaud" className="h-5 w-5 object-contain" />
+            Blackbaud Account
+          </CardTitle>
+          <CardDescription>
+            {bbLinked ? "Your Blackbaud account is linked." : "Link your Blackbaud account for single sign-on."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {bbLinked ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Badge variant="default" className="bg-green-500/10 text-green-600 border-green-500/20" data-testid="badge-bb-linked">
+                  <Check className="h-3 w-3 mr-1" /> Linked
+                </Badge>
+                {data?.user.blackbaudId && (
+                  <span className="text-xs text-muted-foreground" data-testid="text-bb-id">ID: {data.user.blackbaudId.slice(0, 8)}...</span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {profile?.firstName && (
+                  <div className="flex items-center gap-2 text-sm" data-testid="text-bb-name">
+                    <Briefcase className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span>{profile.firstName} {profile.lastName}</span>
+                  </div>
+                )}
+                {profile?.environmentName && (
+                  <div className="flex items-center gap-2 text-sm" data-testid="text-bb-env">
+                    <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span>{profile.environmentName}</span>
+                  </div>
+                )}
+                {profile?.legalEntityName && (
+                  <div className="flex items-center gap-2 text-sm" data-testid="text-bb-entity">
+                    <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span>{profile.legalEntityName}</span>
+                  </div>
+                )}
+                {profile?.environmentId && (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="text-bb-env-id">
+                    <span className="text-xs">Env ID: {profile.environmentId.slice(0, 12)}...</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-4">
+              <p className="text-sm text-muted-foreground mb-4">Connect your Blackbaud account for enhanced features and single sign-on.</p>
+              <a href="/api/auth/blackbaud/start?origin=/profile">
+                <Button variant="outline" className="gap-2" data-testid="button-link-blackbaud">
+                  <img src={authLogo} alt="" className="h-4 w-4 object-contain" />
+                  Link Blackbaud Account
+                  <ExternalLink className="h-3 w-3" />
+                </Button>
+              </a>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">Preferences</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between" data-testid="pref-dark-mode">
+            <div className="flex items-center gap-3">
+              {dark ? <Moon className="h-5 w-5 text-muted-foreground" /> : <Sun className="h-5 w-5 text-muted-foreground" />}
+              <div>
+                <Label className="text-sm font-medium">Dark Mode</Label>
+                <p className="text-xs text-muted-foreground">Switch between light and dark themes</p>
+              </div>
+            </div>
+            <Switch
+              checked={dark}
+              onCheckedChange={toggleDarkMode}
+              data-testid="switch-dark-mode"
+            />
           </div>
         </CardContent>
       </Card>
