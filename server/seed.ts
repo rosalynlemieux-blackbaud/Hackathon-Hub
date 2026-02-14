@@ -7,6 +7,10 @@ import {
 import { sql } from "drizzle-orm";
 import * as fs from "fs";
 import * as path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const seedData = JSON.parse(
   fs.readFileSync(path.join(__dirname, "../attached_assets/seed-data_1771029130551.json"), "utf-8")
