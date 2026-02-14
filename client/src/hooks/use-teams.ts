@@ -51,6 +51,7 @@ export function useCreateTeam() {
 
 export function useJoinTeam() {
     const { toast } = useToast();
+    const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ teamId, message }: { teamId: number, message?: string }) => {
             const url = buildUrl(api.teams.joinRequest.path, { id: teamId });
@@ -64,7 +65,11 @@ export function useJoinTeam() {
             return res.json();
         },
         onSuccess: () => {
-            toast({ title: "Request Sent", description: "Leader notified." });
+            queryClient.invalidateQueries({ queryKey: [api.teams.list.path] });
+            toast({ title: "Request Sent", description: "The team leader has been notified." });
+        },
+        onError: (err: Error) => {
+            toast({ title: "Error", description: err.message, variant: "destructive" });
         }
     });
 }

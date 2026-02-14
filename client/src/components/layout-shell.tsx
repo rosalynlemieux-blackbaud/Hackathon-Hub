@@ -4,7 +4,7 @@ import { useHackathon } from "@/hooks/use-hackathon";
 import { Button } from "@/components/ui/button";
 import { 
   Menu, X, Lightbulb, Users, Trophy, Settings, LogOut, 
-  User, Sparkles, LayoutDashboard 
+  User, Sparkles, LayoutDashboard, UserSearch
 } from "lucide-react";
 import { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -26,6 +26,7 @@ export default function LayoutShell({ children }: { children: React.ReactNode })
   const navItems = [
     { label: "Ideas", href: "/ideas", icon: Lightbulb },
     { label: "Teams", href: "/teams", icon: Users },
+    { label: "People", href: "/people", icon: UserSearch },
     { label: "Winners", href: "/winners", icon: Trophy },
     { label: "Spark AI", href: "/spark", icon: Sparkles },
   ];

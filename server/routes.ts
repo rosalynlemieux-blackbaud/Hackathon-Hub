@@ -303,10 +303,48 @@ export async function registerRoutes(
       res.json(updated);
   });
   
+  app.post('/api/ideas/:id/submit', async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      const idea = await storage.getIdea(parseInt(req.params.id));
+      if (!idea) return res.status(404).json({ message: "Idea not found" });
+      if (idea.authorId !== req.user!.id) return res.sendStatus(403);
+      const submitted = await storage.submitIdea(parseInt(req.params.id));
+      res.json(submitted);
+  });
+
   app.post(api.ideas.vote.path, async (req, res) => {
       if (!req.isAuthenticated()) return res.sendStatus(401);
       const count = await storage.voteIdea(parseInt(req.params.id), req.user!.id);
       res.json({ count });
+  });
+
+  // === RATING ROUTES ===
+  app.post('/api/ideas/:id/ratings', async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      if (!req.user!.isJudge && !req.user!.isAdmin) return res.sendStatus(403);
+      const { scores, overallFeedback } = req.body;
+      if (!scores || !Array.isArray(scores) || scores.length === 0) {
+          return res.status(400).json({ message: "Scores array is required" });
+      }
+      for (const s of scores) {
+          if (typeof s.criterionId !== 'number' || typeof s.score !== 'number') {
+              return res.status(400).json({ message: "Each score must have criterionId and score as numbers" });
+          }
+      }
+      const rating = await storage.createRating({
+          ideaId: parseInt(req.params.id),
+          judgeId: req.user!.id,
+          scores,
+          overallFeedback: overallFeedback || "",
+      });
+      res.status(201).json(rating);
+  });
+
+  app.get('/api/ideas/:id/ratings', async (req, res) => {
+      if (!req.isAuthenticated()) return res.sendStatus(401);
+      if (!req.user!.isJudge && !req.user!.isAdmin) return res.sendStatus(403);
+      const ratings = await storage.getRatingsForIdea(parseInt(req.params.id));
+      res.json(ratings);
   });
 
   // === COMMENT ROUTES ===
@@ -467,6 +505,19 @@ export async function registerRoutes(
   app.put('/api/admin/users/:id', requireAdmin, async (req, res) => {
       const updated = await storage.updateUser(parseInt(req.params.id), req.body);
       res.json(sanitizeUser(updated));
+  });
+
+  // === PEOPLE ROUTE (public directory) ===
+  app.get('/api/people', async (req, res) => {
+      const allUsers = await storage.getAllUsers();
+      const usersWithProfiles = await Promise.all(allUsers.map(async (u) => {
+          const profile = await storage.getProfile(u.id);
+          return {
+              ...sanitizeUser(u),
+              profile: profile || null,
+          };
+      }));
+      res.json(usersWithProfiles);
   });
 
   // === WINNERS ROUTE ===

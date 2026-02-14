@@ -30,9 +30,10 @@ client/src/
     home.tsx       - Landing page with hero, tracks, CTA
     auth.tsx       - Login/Register with Blackbaud OAuth
     ideas-list.tsx - Ideas gallery with filters
-    idea-detail.tsx - Idea detail with comments, voting, judging criteria
+    idea-detail.tsx - Idea detail with comments, voting, edit/submit, judge scoring
     create-idea.tsx - Idea submission form
-    teams.tsx      - Teams list with create dialog
+    teams.tsx      - Teams list with create dialog and join requests
+    people.tsx     - People directory with search and role filters
     profile.tsx    - User profile editor
     winners.tsx    - Winners showcase with confetti
     faq-rules.tsx  - FAQ accordion + Rules markdown
@@ -56,8 +57,16 @@ client/src/
 - `GET /api/auth/blackbaud/start` - Blackbaud OAuth redirect
 - `GET /api/hackathon` - Hackathon config
 - `GET /api/ideas` - List ideas (filters: status, trackId, search)
+- `PUT /api/ideas/:id` - Update idea (author only)
+- `POST /api/ideas/:id/submit` - Submit idea for judging (author only)
 - `POST /api/ideas/:id/comments` - Add comment
+- `POST /api/ideas/:id/ratings` - Submit judge scores (judge/admin only)
+- `GET /api/ideas/:id/ratings` - Get ratings for idea (judge/admin only)
 - `GET /api/teams` - List teams with leader/members
+- `POST /api/teams/:id/join` - Request to join team
+- `POST /api/teams/:id/requests/:reqId/approve` - Approve join request (leader only)
+- `POST /api/teams/:id/requests/:reqId/reject` - Reject join request (leader only)
+- `GET /api/people` - Public user directory with profiles
 - `GET/PUT /api/profile` - User profile
 - `GET /api/admin/users` - Admin: list users
 - `GET /api/criteria` - Judging criteria

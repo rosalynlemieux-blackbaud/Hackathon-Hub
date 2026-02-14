@@ -18,6 +18,7 @@ import ProfilePage from "@/pages/profile";
 import WinnersPage from "@/pages/winners";
 import FaqRulesPage from "@/pages/faq-rules";
 import AdminPage from "@/pages/admin";
+import PeoplePage from "@/pages/people";
 
 function Router() {
   return (
@@ -30,6 +31,7 @@ function Router() {
         <Route path="/ideas/:id" component={IdeaDetail} />
         <Route path="/spark" component={SparkAI} />
         <Route path="/teams" component={TeamsPage} />
+        <Route path="/people" component={PeoplePage} />
         <Route path="/winners" component={WinnersPage} />
         <Route path="/faq" component={FaqRulesPage} />
         <Route path="/rules" component={FaqRulesPage} />

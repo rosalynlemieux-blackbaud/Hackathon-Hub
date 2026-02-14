@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useIdea, useVoteIdea } from "@/hooks/use-ideas";
+import { useIdea, useVoteIdea, useUpdateIdea } from "@/hooks/use-ideas";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoute } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -10,10 +10,21 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
-import { ThumbsUp, Github, ExternalLink, Calendar, Users, MessageSquare, Send, Scale } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  ThumbsUp, Github, ExternalLink, Calendar, Users,
+  MessageSquare, Send, Scale, Pencil, CheckCircle, Loader2
+} from "lucide-react";
 import { format } from "date-fns";
 
 function diceBearUrl(name: string) {
@@ -25,14 +36,34 @@ export default function IdeaDetail() {
   const id = Number(params?.id);
   const { data: idea, isLoading } = useIdea(id);
   const voteMutation = useVoteIdea();
+  const updateIdea = useUpdateIdea();
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [commentText, setCommentText] = useState("");
+  const [editOpen, setEditOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editTags, setEditTags] = useState("");
+  const [editRepoUrl, setEditRepoUrl] = useState("");
+  const [editDemoUrl, setEditDemoUrl] = useState("");
+
+  const [scores, setScores] = useState<Record<number, number>>({});
+  const [overallFeedback, setOverallFeedback] = useState("");
 
   const { data: criteria } = useQuery({
     queryKey: [api.hackathon.criteria.list.path],
     enabled: !!(user?.isJudge || user?.isAdmin),
+  });
+
+  const { data: existingRatings } = useQuery<any[]>({
+    queryKey: ["/api/ideas", id, "ratings"],
+    queryFn: async () => {
+      const res = await fetch(`/api/ideas/${id}/ratings`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!(user?.isJudge || user?.isAdmin) && !!id,
   });
 
   const commentMutation = useMutation({
@@ -43,7 +74,34 @@ export default function IdeaDetail() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.ideas.get.path, id] });
       setCommentText("");
-      toast({ title: "Comment posted", description: "Your comment has been added." });
+      toast({ title: "Comment posted" });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const submitIdeaMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", `/api/ideas/${id}/submit`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.ideas.get.path, id] });
+      queryClient.invalidateQueries({ queryKey: [api.ideas.list.path] });
+      toast({ title: "Idea submitted for judging" });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const ratingMutation = useMutation({
+    mutationFn: async (data: { scores: { criterionId: number; score: number; feedback: string }[]; overallFeedback: string }) => {
+      await apiRequest("POST", `/api/ideas/${id}/ratings`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ideas", id, "ratings"] });
+      toast({ title: "Scores submitted" });
     },
     onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -56,10 +114,47 @@ export default function IdeaDetail() {
     commentMutation.mutate(trimmed);
   };
 
+  const openEditDialog = () => {
+    if (!idea) return;
+    setEditTitle(idea.title);
+    setEditDescription(idea.description);
+    setEditTags(idea.tags?.join(", ") || "");
+    setEditRepoUrl(idea.repoUrl || "");
+    setEditDemoUrl(idea.demoUrl || "");
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = () => {
+    updateIdea.mutate({
+      id,
+      title: editTitle,
+      description: editDescription,
+      tags: editTags ? editTags.split(",").map((t) => t.trim()).filter(Boolean) : [],
+      repoUrl: editRepoUrl || undefined,
+      demoUrl: editDemoUrl || undefined,
+    }, {
+      onSuccess: () => setEditOpen(false),
+    });
+  };
+
+  const handleSubmitScores = () => {
+    const criteriaList = criteria as any[];
+    if (!criteriaList) return;
+    const scoreEntries = criteriaList.map((c: any) => ({
+      criterionId: c.id,
+      score: scores[c.id] || 0,
+      feedback: "",
+    }));
+    ratingMutation.mutate({ scores: scoreEntries, overallFeedback });
+  };
+
+  const isAuthor = user && idea && idea.authorId === user.id;
+  const hasExistingRating = existingRatings && existingRatings.some((r: any) => r.judgeId === user?.id);
+
   if (isLoading) {
     return (
       <div className="h-screen flex items-center justify-center" data-testid="loading-indicator">
-        Loading...
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -119,6 +214,99 @@ export default function IdeaDetail() {
             <ThumbsUp className="h-5 w-5" />
             Vote ({idea.voteCount})
           </Button>
+
+          {isAuthor && idea.status === "draft" && (
+            <Button
+              variant="default"
+              className="w-full gap-2"
+              onClick={() => submitIdeaMutation.mutate()}
+              disabled={submitIdeaMutation.isPending}
+              data-testid="button-submit-idea"
+            >
+              {submitIdeaMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle className="h-4 w-4" />
+              )}
+              Submit for Judging
+            </Button>
+          )}
+
+          {isAuthor && (idea.status === "draft" || idea.status === "public") && (
+            <Dialog open={editOpen} onOpenChange={setEditOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-full gap-2"
+                  onClick={openEditDialog}
+                  data-testid="button-edit-idea"
+                >
+                  <Pencil className="h-4 w-4" />
+                  Edit Idea
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-lg">
+                <DialogHeader>
+                  <DialogTitle>Edit Idea</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 pt-2">
+                  <div>
+                    <label className="text-sm font-medium mb-1 block">Title</label>
+                    <Input
+                      data-testid="input-edit-title"
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1 block">Description</label>
+                    <Textarea
+                      data-testid="input-edit-description"
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      className="min-h-[120px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1 block">Tags (comma-separated)</label>
+                    <Input
+                      data-testid="input-edit-tags"
+                      value={editTags}
+                      onChange={(e) => setEditTags(e.target.value)}
+                      placeholder="e.g. AI, Health, Mobile"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1 block">Repository URL</label>
+                    <Input
+                      data-testid="input-edit-repo"
+                      value={editRepoUrl}
+                      onChange={(e) => setEditRepoUrl(e.target.value)}
+                      placeholder="https://github.com/..."
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1 block">Demo URL</label>
+                    <Input
+                      data-testid="input-edit-demo"
+                      value={editDemoUrl}
+                      onChange={(e) => setEditDemoUrl(e.target.value)}
+                      placeholder="https://..."
+                    />
+                  </div>
+                  <Button
+                    onClick={handleSaveEdit}
+                    disabled={updateIdea.isPending}
+                    className="w-full"
+                    data-testid="button-save-edit"
+                  >
+                    {updateIdea.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                    Save Changes
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          )}
 
           {idea.repoUrl && (
             <a href={idea.repoUrl} target="_blank" rel="noopener noreferrer">
@@ -274,9 +462,6 @@ export default function IdeaDetail() {
               ) : (
                 <div className="text-sm text-muted-foreground text-center py-4">
                   No team formed yet.
-                  <Button variant="ghost" className="px-0 h-auto font-semibold ml-1" data-testid="button-create-team">
-                    Create Team
-                  </Button>
                 </div>
               )}
             </CardContent>
@@ -304,10 +489,16 @@ export default function IdeaDetail() {
             <Card data-testid="card-judging">
               <CardHeader className="flex flex-row items-center gap-2">
                 <Scale className="h-5 w-5 text-primary" />
-                <CardTitle className="text-lg font-display">Judging Criteria</CardTitle>
+                <CardTitle className="text-lg font-display">Judge Scoring</CardTitle>
               </CardHeader>
               <CardContent>
-                {!criteria || (criteria as any[]).length === 0 ? (
+                {hasExistingRating ? (
+                  <div className="text-center py-4" data-testid="text-already-scored">
+                    <CheckCircle className="h-8 w-8 mx-auto text-green-500 mb-2" />
+                    <p className="text-sm font-medium">You have already scored this idea.</p>
+                    <p className="text-xs text-muted-foreground mt-1">Your scores have been recorded.</p>
+                  </div>
+                ) : !criteria || (criteria as any[]).length === 0 ? (
                   <p className="text-sm text-muted-foreground" data-testid="text-no-criteria">
                     No judging criteria configured yet.
                   </p>
@@ -319,41 +510,46 @@ export default function IdeaDetail() {
                           <span className="font-medium text-sm" data-testid={`text-criterion-name-${criterion.id}`}>
                             {criterion.name}
                           </span>
-                          <Badge variant="outline" className="text-xs" data-testid={`badge-criterion-max-${criterion.id}`}>
-                            Max: {criterion.maxScore}
+                          <Badge variant="outline" className="text-xs">
+                            {scores[criterion.id] || 0} / {criterion.maxScore}
                           </Badge>
                         </div>
                         {criterion.description && (
-                          <p
-                            className="text-xs text-muted-foreground mb-2"
-                            data-testid={`text-criterion-desc-${criterion.id}`}
-                          >
+                          <p className="text-xs text-muted-foreground mb-2">
                             {criterion.description}
                           </p>
                         )}
                         <Slider
-                          defaultValue={[0]}
+                          value={[scores[criterion.id] || 0]}
                           max={criterion.maxScore || 10}
                           step={1}
                           className="mt-1"
                           data-testid={`slider-criterion-${criterion.id}`}
-                          disabled
+                          onValueChange={(val) => setScores((prev) => ({ ...prev, [criterion.id]: val[0] }))}
                         />
-                        {criterion.bulletPoints && (criterion.bulletPoints as string[]).length > 0 && (
-                          <ul className="mt-2 space-y-1">
-                            {(criterion.bulletPoints as string[]).map((bp, idx) => (
-                              <li key={idx} className="text-xs text-muted-foreground flex items-start gap-1">
-                                <span className="shrink-0 mt-0.5">-</span>
-                                <span>{bp}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
                       </div>
                     ))}
-                    <p className="text-xs text-muted-foreground pt-2 border-t">
-                      Full scoring will be available during the judging phase.
-                    </p>
+                    <Separator />
+                    <div>
+                      <label className="text-sm font-medium mb-1 block">Overall Feedback</label>
+                      <Textarea
+                        data-testid="input-overall-feedback"
+                        placeholder="Share your overall thoughts..."
+                        value={overallFeedback}
+                        onChange={(e) => setOverallFeedback(e.target.value)}
+                        className="resize-none"
+                        rows={3}
+                      />
+                    </div>
+                    <Button
+                      onClick={handleSubmitScores}
+                      disabled={ratingMutation.isPending}
+                      className="w-full"
+                      data-testid="button-submit-scores"
+                    >
+                      {ratingMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                      Submit Scores
+                    </Button>
                   </div>
                 )}
               </CardContent>

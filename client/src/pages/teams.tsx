@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useTeams, useCreateTeam } from "@/hooks/use-teams";
+import { useTeams, useCreateTeam, useJoinTeam } from "@/hooks/use-teams";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +26,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Plus, Users, Crown, Loader2 } from "lucide-react";
+import { Plus, Users, Crown, Loader2, UserPlus, Check } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 
 const createTeamSchema = z.object({
@@ -43,6 +44,7 @@ export default function TeamsPage() {
   const { data: teams, isLoading } = useTeams();
   const { user } = useAuth();
   const createTeam = useCreateTeam();
+  const joinTeam = useJoinTeam();
 
   const form = useForm<CreateTeamFormValues>({
     resolver: zodResolver(createTeamSchema),
@@ -278,16 +280,33 @@ export default function TeamsPage() {
                       {team.members?.length || 0} / {team.maxSize || 5}
                     </span>
                   </div>
-                  {user && (
-                    <Button
-                      data-testid={`button-join-team-${team.id}`}
-                      variant="outline"
-                      size="sm"
-                      disabled={team.members?.some((m: any) => m.id === user.id) || team.leaderId === user.id}
-                    >
-                      {team.members?.some((m: any) => m.id === user.id) || team.leaderId === user.id ? "Joined" : "Request to Join"}
-                    </Button>
-                  )}
+                  {user && (() => {
+                    const isMember = team.members?.some((m: any) => m.id === user.id) || team.leaderId === user.id;
+                    const isFull = (team.members?.length || 0) >= (team.maxSize || 5);
+                    return (
+                      <Button
+                        data-testid={`button-join-team-${team.id}`}
+                        variant={isMember ? "secondary" : "outline"}
+                        size="sm"
+                        disabled={isMember || isFull || joinTeam.isPending}
+                        onClick={() => {
+                          if (!isMember && !isFull) {
+                            joinTeam.mutate({ teamId: team.id });
+                          }
+                        }}
+                      >
+                        {isMember ? (
+                          <><Check className="h-3 w-3 mr-1" />Joined</>
+                        ) : isFull ? (
+                          "Full"
+                        ) : joinTeam.isPending ? (
+                          <><Loader2 className="h-3 w-3 mr-1 animate-spin" />Requesting...</>
+                        ) : (
+                          <><UserPlus className="h-3 w-3 mr-1" />Request to Join</>
+                        )}
+                      </Button>
+                    );
+                  })()}
                 </CardFooter>
               </Card>
             </motion.div>
