@@ -117,27 +117,35 @@ export async function registerRoutes(
   });
 
   // === BLACKBAUD AUTH ===
+  function getBaseUrl(req: Request): string {
+      const proto = req.get("x-forwarded-proto") || req.protocol;
+      return `${proto}://${req.get("host")}`;
+  }
+
   app.get(api.auth.blackbaudStart.path, (req, res) => {
       const clientId = process.env.BB_APPLICATION_ID;
-      const redirectUri = `${req.protocol}://${req.get("host")}/api/auth/blackbaud/callback`;
+      if (!clientId) {
+          return res.redirect('/auth?error=missing_config');
+      }
+      const redirectUri = `${getBaseUrl(req)}/api/auth/blackbaud/callback`;
       const state = Buffer.from(JSON.stringify({ origin: req.query.origin || "/" })).toString('base64');
       
       const url = `https://app.blackbaud.com/oauth/authorize?client_id=${clientId}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`;
-      res.json({ url });
+      res.redirect(url);
   });
 
   app.get(api.auth.blackbaudCallback.path, async (req, res) => {
       const { code, state } = req.query;
       const clientId = process.env.BB_APPLICATION_ID;
       const clientSecret = process.env.BB_APPLICATION_SECRET;
-      const redirectUri = `${req.protocol}://${req.get("host")}/api/auth/blackbaud/callback`;
+      const redirectUri = `${getBaseUrl(req)}/api/auth/blackbaud/callback`;
 
       if (!code || !clientId || !clientSecret) {
           return res.redirect('/auth?error=missing_config');
       }
 
       try {
-          // Exchange code for token
+          const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
           const tokenRes = await axios.post('https://oauth2.sky.blackbaud.com/token', 
             new URLSearchParams({
                 grant_type: 'authorization_code',
@@ -145,56 +153,68 @@ export async function registerRoutes(
                 redirect_uri: redirectUri
             }), {
                 headers: {
-                    'Authorization': `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
+                    'Authorization': `Basic ${credentials}`,
                     'Content-Type': 'application/x-www-form-urlencoded'
                 }
             }
           );
 
-          const { access_token } = tokenRes.data;
+          const tokenData = tokenRes.data;
+          const bbEmail = tokenData.email;
+          const bbId = tokenData.user_id || tokenData.sub;
+          const givenName = tokenData.given_name || "";
+          const familyName = tokenData.family_name || "";
+          const fullName = `${givenName} ${familyName}`.trim() || "Blackbaud User";
 
-          // Fetch User Info
-          // Note: Real Blackbaud API might require specific headers/subscription key
-          // Assuming subscription key is needed
-          const subKey = process.env.BB_API_SUBSCRIPTION_KEY;
-          const userRes = await axios.get('https://api.sky.blackbaud.com/constituent/v1/constituents/currentskyuser', {
-              headers: {
-                  'Authorization': `Bearer ${access_token}`,
-                  'Bb-Api-Subscription-Key': subKey
-              }
-          });
+          if (!bbEmail) {
+              console.error('Blackbaud token response missing email:', Object.keys(tokenData));
+              return res.redirect('/auth?error=missing_email');
+          }
 
-          const bbUser = userRes.data;
-          // Expected fields: email, id, etc. 
-          // Mapping might depend on actual response structure. 
-          // For now assuming: email, name (from components?)
-          
-          let user = await storage.getUserByEmail(bbUser.email);
+          let user = await storage.getUserByEmail(bbEmail);
           if (!user) {
-              // Create user
               user = await storage.createUser({
-                  email: bbUser.email,
-                  name: bbUser.name || "Blackbaud User",
-                  blackbaudId: bbUser.id,
+                  email: bbEmail,
+                  name: fullName,
+                  blackbaudId: bbId ? String(bbId) : null,
                   blackbaudLinked: true,
                   password: null
               });
               await storage.createProfile({
                   userId: user.id,
-                  firstName: bbUser.first,
-                  lastName: bbUser.last
-                  // Add other BB fields if available
+                  firstName: givenName || null,
+                  lastName: familyName || null,
+                  environmentName: tokenData.environment_name || null,
+                  legalEntityName: tokenData.legal_entity_name || null,
+                  environmentId: tokenData.environment_id ? String(tokenData.environment_id) : null,
               });
+          } else if (!user.blackbaudLinked) {
+              await storage.updateUser(user.id, {
+                  blackbaudId: bbId ? String(bbId) : user.blackbaudId,
+                  blackbaudLinked: true,
+                  name: user.name || fullName,
+              });
+              user = (await storage.getUser(user.id))!;
           }
 
           req.login(user, (err) => {
-              if (err) return res.redirect('/auth?error=login_failed');
-              const stateObj = JSON.parse(Buffer.from(state as string, 'base64').toString());
-              res.redirect(stateObj.origin || '/');
+              if (err) {
+                  console.error('Blackbaud session login error:', err);
+                  return res.redirect('/auth?error=login_failed');
+              }
+              let origin = '/';
+              try {
+                  if (state) {
+                      const stateObj = JSON.parse(Buffer.from(state as string, 'base64').toString());
+                      origin = stateObj.origin || '/';
+                  }
+              } catch {}
+              res.redirect(origin);
           });
 
-      } catch (err) {
-          console.error('Blackbaud Auth Error:', err);
+      } catch (err: any) {
+          const errData = err?.response?.data;
+          console.error('Blackbaud Auth Error:', errData || err.message || err);
           res.redirect('/auth?error=blackbaud_failed');
       }
   });

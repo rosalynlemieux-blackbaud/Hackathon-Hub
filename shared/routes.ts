@@ -85,7 +85,7 @@ export const api = {
         path: '/api/auth/blackbaud/start' as const,
         input: z.object({ origin: z.string().optional() }),
         responses: {
-            200: z.object({ url: z.string() })
+            302: z.void()
         }
     },
     blackbaudCallback: {
