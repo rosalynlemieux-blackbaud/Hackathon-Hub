@@ -6,8 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Search, Users, Crown, Scale, MapPin, Briefcase, Loader2 } from "lucide-react";
-import { motion } from "framer-motion";
-
 interface PersonProfile {
   department?: string | null;
   location?: string | null;
@@ -63,7 +61,7 @@ export default function PeoplePage() {
   ];
 
   return (
-    <div className="container max-w-6xl mx-auto px-4 py-8">
+    <div className="animate-fade-in">
       <div className="mb-8">
         <h1 className="text-3xl font-bold font-display" data-testid="text-people-title">People</h1>
         <p className="text-muted-foreground mt-1">
@@ -104,14 +102,9 @@ export default function PeoplePage() {
         </div>
       ) : filtered && filtered.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((person, index) => (
-            <motion.div
-              key={person.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.03 }}
-            >
-              <Card data-testid={`card-person-${person.id}`} className="hover-elevate">
+          {filtered.map((person) => (
+            <div key={person.id}>
+              <Card data-testid={`card-person-${person.id}`} className="hover-card">
                 <CardContent className="p-4">
                   <div className="flex items-start gap-3">
                     <Avatar className="h-12 w-12 border border-border">
@@ -186,7 +179,7 @@ export default function PeoplePage() {
                   )}
                 </CardContent>
               </Card>
-            </motion.div>
+            </div>
           ))}
         </div>
       ) : (

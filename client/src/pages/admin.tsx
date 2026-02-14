@@ -889,7 +889,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="container max-w-5xl mx-auto px-4 py-8">
+    <div className="max-w-5xl animate-fade-in">
       <div className="mb-6">
         <h1 className="text-3xl font-bold font-display" data-testid="text-admin-title">Admin Dashboard</h1>
         <p className="text-muted-foreground">Manage hackathon settings, tracks, criteria, awards, and users.</p>

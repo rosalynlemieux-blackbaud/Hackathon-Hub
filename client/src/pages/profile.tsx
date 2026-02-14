@@ -119,7 +119,7 @@ export default function ProfilePage() {
   const avatarUrl = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName)}`;
 
   return (
-    <div className="container max-w-2xl mx-auto px-4 py-12">
+    <div className="max-w-2xl mx-auto animate-fade-in">
       <h1 className="text-3xl font-bold font-display mb-8" data-testid="text-profile-heading">
         My Profile
       </h1>

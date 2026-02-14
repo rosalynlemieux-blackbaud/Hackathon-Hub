@@ -79,7 +79,7 @@ export default function TeamsPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="animate-fade-in">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
         <div>
           <h1 data-testid="text-teams-title" className="text-3xl font-bold font-display tracking-tight">

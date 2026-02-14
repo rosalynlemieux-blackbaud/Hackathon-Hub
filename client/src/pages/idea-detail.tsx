@@ -168,7 +168,7 @@ export default function IdeaDetail() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl" data-testid="idea-detail-page">
+    <div className="max-w-5xl animate-fade-in" data-testid="idea-detail-page">
       <div className="flex flex-col md:flex-row gap-8 mb-8">
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-4 flex-wrap">

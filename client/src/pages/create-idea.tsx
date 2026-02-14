@@ -48,7 +48,7 @@ export default function CreateIdea() {
   };
 
   return (
-    <div className="container max-w-2xl mx-auto px-4 py-12">
+    <div className="max-w-2xl mx-auto animate-fade-in">
       <div className="mb-8">
         <h1 className="text-3xl font-bold font-display mb-2">Submit New Idea</h1>
         <p className="text-muted-foreground">Share your innovation with the community.</p>

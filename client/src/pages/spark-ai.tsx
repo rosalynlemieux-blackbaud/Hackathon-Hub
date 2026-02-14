@@ -58,10 +58,10 @@ export default function SparkAI() {
   };
 
   return (
-    <div className="container max-w-4xl mx-auto px-4 py-8 h-[calc(100vh-64px)] flex flex-col">
+    <div className="max-w-4xl mx-auto h-[calc(100vh-8rem)] flex flex-col">
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 bg-yellow-100 rounded-lg">
-          <Sparkles className="w-6 h-6 text-yellow-600" />
+        <div className="p-2 bg-warning/10 rounded-lg">
+          <Sparkles className="w-6 h-6 text-warning" />
         </div>
         <div>
           <h1 className="text-2xl font-bold font-display">Spark AI</h1>
@@ -76,7 +76,7 @@ export default function SparkAI() {
               <div key={i} className={`flex gap-3 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                 {m.role === "assistant" && (
                   <Avatar className="h-8 w-8 border">
-                    <AvatarFallback className="bg-yellow-100 text-yellow-700">AI</AvatarFallback>
+                    <AvatarFallback className="bg-warning/10 text-warning">AI</AvatarFallback>
                   </Avatar>
                 )}
                 <div className={`p-3 rounded-2xl max-w-[80%] text-sm leading-relaxed ${
@@ -102,7 +102,7 @@ export default function SparkAI() {
             {sparkMutation.isPending && (
               <div className="flex gap-3 justify-start">
                  <Avatar className="h-8 w-8 border">
-                    <AvatarFallback className="bg-yellow-100 text-yellow-700">AI</AvatarFallback>
+                    <AvatarFallback className="bg-warning/10 text-warning">AI</AvatarFallback>
                   </Avatar>
                   <div className="bg-background border shadow-sm p-3 rounded-2xl rounded-bl-none flex items-center">
                     <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
