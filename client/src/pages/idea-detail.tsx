@@ -274,7 +274,7 @@ export default function IdeaDetail() {
               ) : (
                 <div className="text-sm text-muted-foreground text-center py-4">
                   No team formed yet.
-                  <Button variant="link" className="px-0 h-auto font-semibold ml-1" data-testid="button-create-team">
+                  <Button variant="ghost" className="px-0 h-auto font-semibold ml-1" data-testid="button-create-team">
                     Create Team
                   </Button>
                 </div>

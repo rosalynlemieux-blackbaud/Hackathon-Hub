@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb, date, primaryKey, real } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, date, primaryKey, real, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -174,7 +174,7 @@ export const comments = pgTable("comments", {
   ideaId: integer("idea_id").notNull().references(() => ideas.id),
   authorId: integer("author_id").notNull().references(() => users.id),
   content: text("content").notNull(),
-  parentId: integer("parent_id").references(() => comments.id), // Threading
+  parentId: integer("parent_id").references((): AnyPgColumn => comments.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

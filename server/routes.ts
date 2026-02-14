@@ -10,7 +10,24 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import axios from "axios";
 import MemoryStore from "memorystore";
-import { openai } from "./replit_integrations/audio/client"; // Reusing the client setup
+import { openai } from "./replit_integrations/audio/client";
+
+declare global {
+  namespace Express {
+    interface User {
+      id: number;
+      email: string;
+      name: string;
+      isAdmin: boolean | null;
+      isJudge: boolean | null;
+      isBanned: boolean | null;
+      blackbaudId: string | null;
+      blackbaudLinked: boolean | null;
+      avatarUrl: string | null;
+      password: string | null;
+    }
+  }
+}
 
 const scryptAsync = promisify(scrypt);
 const MemoryStoreSession = MemoryStore(session);

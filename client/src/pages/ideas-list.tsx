@@ -73,7 +73,7 @@ export default function IdeasList() {
         <div className="text-center py-20 bg-muted/20 rounded-2xl border border-dashed">
           <p className="text-muted-foreground text-lg">No ideas found. Be the first to submit one!</p>
           <Link href="/ideas/new">
-            <Button variant="link" className="mt-2">Start an idea</Button>
+            <Button variant="ghost" className="mt-2">Start an idea</Button>
           </Link>
         </div>
       ) : (
